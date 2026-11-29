@@ -178,6 +178,10 @@ onEvent={(event: LinkEventType) => {
 }}
 ```
 
+#### Used link tokens
+
+A link token works once. If your app shows `LinkConnect` again with a token that already loaded in this app (for example, Android rebuilt your screen while the user was in a wallet app), Link does not load it. `onExit` receives `session_restart_required` instead of a "Session expired" page. `onExit` can fire right when `LinkConnect` mounts, before any Link screen shows, so close the screen in `onExit` and do not remount it with the same token. The earlier session may have finished (for example a transfer the user signed in the wallet), so check the events you already received and your backend before you retry with a new link token. Create a new link token for every open, and clear it when `onExit` runs. A retry after a failed load also needs a new link token once Link has started. This works while your app's JavaScript runtime stays alive. If Android ends the whole process, your app starts fresh and must create a new link token. In development, Fast Refresh can trigger the same exit after you save a file. Open Link again.
+
 ## V1 -> V2 migration guide
 
 In Mesh Connect React Native SDK v2, `url` prop is removed from `LinkConnect` component. You should use `linkToken` prop instead of `url` prop.

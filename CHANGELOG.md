@@ -3,6 +3,12 @@
 All notable changes to the Mesh Connect React Native SDK are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## 2.5.9
+
+### Fixed
+
+- Link no longer loads a link token that already loaded in this app. Before, Android could rebuild your screen while the user was in another app (for example a wallet), and `LinkConnect` loaded the used token again and showed "Session expired". Now `onExit` receives `session_restart_required` (while the app's JavaScript runtime stays alive). It can fire as soon as `LinkConnect` mounts, before any Link screen shows, so close the screen in `onExit`. The earlier session may have finished, so check the events you already received and your backend before you retry with a new link token.
+
 ## 2.5.8
 
 ### Fixed

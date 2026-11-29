@@ -14,6 +14,12 @@ import {
 } from '../utils';
 import { sdkSpecs } from '../utils/sdkConfig';
 import {
+  holdToken,
+  isReloadOfUsedToken,
+  markTokenLoaded,
+  releaseToken,
+} from '../utils/usedTokens';
+import {
   AccessTokenPayload,
   DelayedAuthPayload,
   LinkConnectTokenConfiguration,
@@ -22,6 +28,8 @@ import {
   isLinkEventTypeKey,
   mappedLinkEvents,
 } from '../';
+
+export const SESSION_RESTART_REQUIRED = 'session_restart_required';
 
 const useSDKCallbacks = (props: LinkConnectTokenConfiguration) => {
   const [linkUrl, setLinkUrl] = useState<string | null>(null);
@@ -33,10 +41,34 @@ const useSDKCallbacks = (props: LinkConnectTokenConfiguration) => {
   const [systemIsDark, setSystemIsDark] = useState(false);
   const appearanceSnapshot = useRef<{ pageKey: string; isDark: boolean }>();
   const isOAuthInProgress = useRef(false);
+  const heldToken = useRef<string | null>(null);
+  const exitedTokens = useRef(new Set<string>());
+
+  const releaseHeldToken = () => {
+    if (!heldToken.current) return;
+    releaseToken(heldToken.current);
+    heldToken.current = null;
+  };
+
+  // Frees the token when this instance unmounts.
+  useEffect(() => releaseHeldToken, []);
 
   useEffect(() => {
     try {
       if (props.linkToken) {
+        if (heldToken.current !== props.linkToken) {
+          releaseHeldToken();
+          if (isReloadOfUsedToken(props.linkToken)) {
+            // Report once per token: a new onExit on each render must not loop.
+            if (!exitedTokens.current.has(props.linkToken)) {
+              exitedTokens.current.add(props.linkToken);
+              props.onExit?.(SESSION_RESTART_REQUIRED);
+            }
+            return undefined;
+          }
+          heldToken.current = props.linkToken;
+          holdToken(props.linkToken);
+        }
         let decodedUrl = decode64(props.linkToken);
 
         if (!isValidUrl(decodedUrl)) {
@@ -142,7 +174,12 @@ const useSDKCallbacks = (props: LinkConnectTokenConfiguration) => {
     );
 
   // istanbul ignore next
+  // The first message means Link's JavaScript is running, so the code is being (or has been)
+  // exchanged. The WebView load event is not enough: on Android it also fires after a network
+  // error, and a retry with the same token must still load. After the first message, a retry
+  // with the same token gets session_restart_required and needs a new link token.
   const handleMessage = (event: WebViewMessageEvent) => {
+    if (props.linkToken) markTokenLoaded(props.linkToken);
     const nativeEventData = JSON.parse(event.nativeEvent.data);
     const { type, payload } = nativeEventData;
 
