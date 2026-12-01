@@ -348,6 +348,37 @@ export interface LinkSettings {
 }
 
 /**
+ * `errorMessage` on the exit payload when Link refuses a link token this device
+ * already exchanged, which happens when the OS rebuilt the host screen while
+ * the user was in another app. Create a new link token and open Link again.
+ */
+export const SESSION_RESTART_REQUIRED = 'session_restart_required';
+
+/**
+ * What Link sends when it ends a session. The SDK forwards this object to
+ * `onExit` unchanged; older builds, and the SDK's own setup failures, send a
+ * plain message string instead, which is why {@link LinkExitHandler} accepts
+ * both. Fields beyond `errorMessage` and `page` may be added by Link.
+ */
+export interface LinkExitPayload {
+  /**
+   * Why the session ended, when Link says. {@link SESSION_RESTART_REQUIRED}
+   * means the link token was already exchanged on this device, so the app needs
+   * a new one. Absent or null on a normal user exit.
+   */
+  errorMessage?: string | null;
+  /** The Link screen the user was on when the session ended. */
+  page?: string | null;
+}
+
+/**
+ * Called when Link ends. The argument is Link's exit payload, or a plain
+ * message for a setup failure inside the SDK. Read the reason with
+ * `typeof err === 'object' ? err?.errorMessage : err`.
+ */
+export type LinkExitHandler = (err?: string | LinkExitPayload) => void;
+
+/**
  * Handlers common to both the normal and backup entry paths. Only genuinely
  * shared fields live here — display options that apply to just one path
  * (`settings`/`disableDomainWhiteList` on the token path) are declared on that
@@ -358,7 +389,7 @@ export interface LinkConnectCommon {
   onIntegrationConnected?: (payload: LinkPayload) => void;
   onTransferFinished?: (payload: TransferFinishedPayload) => void;
   onEvent?: (event: LinkEventType) => void;
-  onExit?: (err?: string) => void;
+  onExit?: LinkExitHandler;
 }
 
 /** Normal path: a Mesh link token, and none of the backup-only fields. */
@@ -769,5 +800,5 @@ export interface LinkConnectBackupConfiguration {
   onIntegrationConnected?: (payload: LinkPayload) => void;
   onTransferFinished?: (payload: TransferFinishedPayload) => void;
   onEvent?: (event: LinkEventType) => void;
-  onExit?: (err?: string) => void;
+  onExit?: LinkExitHandler;
 }

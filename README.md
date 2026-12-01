@@ -180,7 +180,23 @@ onEvent={(event: LinkEventType) => {
 
 #### Used link tokens
 
-A link token works once. If your app shows `LinkConnect` again with a token that already loaded in this app (for example, Android rebuilt your screen while the user was in a wallet app), Link does not load it. `onExit` receives `session_restart_required` instead of a "Session expired" page. `onExit` can fire right when `LinkConnect` mounts, before any Link screen shows, so close the screen in `onExit` and do not remount it with the same token. The earlier session may have finished (for example a transfer the user signed in the wallet), so check the events you already received and your backend before you retry with a new link token. Create a new link token for every open, and clear it when `onExit` runs. A retry after a failed load also needs a new link token once Link has started. This works while your app's JavaScript runtime stays alive. If Android ends the whole process, your app starts fresh and must create a new link token. In development, Fast Refresh can trigger the same exit after you save a file. Open Link again.
+A link token works once. Loading Link a second time with the same token gives the user "Session expired", so `LinkConnect` never rebuilds its web view on its own: it reloads only when you pass a different `linkToken`. `settings` are read when that token mounts, so change them before you mount, not during a session.
+
+The OS can still rebuild your screen while the user is in another app, for example a wallet, and hand `LinkConnect` the token it started with. Link detects that and ends the session with `session_restart_required` instead of showing "Session expired":
+
+```tsx
+import { SESSION_RESTART_REQUIRED } from '@meshconnect/react-native-link-sdk';
+
+onExit={(err) => {
+  const reason = typeof err === 'object' ? err?.errorMessage : err;
+  closeTheScreen();
+  if (reason === SESSION_RESTART_REQUIRED) {
+    // The link token was spent. Create a new one and open Link again.
+  }
+}}
+```
+
+Create a new link token for every open, and never reopen with one that has already been used. The earlier session may have finished (for example a transfer the user signed in the wallet), so check the events you received and your backend before you retry.
 
 ## V1 -> V2 migration guide
 

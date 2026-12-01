@@ -14,12 +14,6 @@ import {
 } from '../utils';
 import { sdkSpecs } from '../utils/sdkConfig';
 import {
-  holdToken,
-  isReloadOfUsedToken,
-  markTokenLoaded,
-  releaseToken,
-} from '../utils/usedTokens';
-import {
   AccessTokenPayload,
   DelayedAuthPayload,
   LinkConnectTokenConfiguration,
@@ -29,46 +23,33 @@ import {
   mappedLinkEvents,
 } from '../';
 
-export const SESSION_RESTART_REQUIRED = 'session_restart_required';
-
 const useSDKCallbacks = (props: LinkConnectTokenConfiguration) => {
   const [linkUrl, setLinkUrl] = useState<string | null>(null);
   const [showWebView, setShowWebView] = useState(false);
   const [showNativeNavbar, setShowNativeNavbar] = useState(false);
-  // Read once per Link page, like the page itself: Link doesn't follow a device switch
-  // mid-session. Re-read only when the URL inputs change (the WebView remounts then
-  // anyway), so a rerun from a new onExit can't change the URL or the native colors.
+  // Read once per Link page, like the page itself: Link doesn't follow a device
+  // switch mid-session.
   const [systemIsDark, setSystemIsDark] = useState(false);
-  const appearanceSnapshot = useRef<{ pageKey: string; isDark: boolean }>();
   const isOAuthInProgress = useRef(false);
-  const heldToken = useRef<string | null>(null);
-  const exitedTokens = useRef(new Set<string>());
-
-  const releaseHeldToken = () => {
-    if (!heldToken.current) return;
-    releaseToken(heldToken.current);
-    heldToken.current = null;
-  };
-
-  // Frees the token when this instance unmounts.
-  useEffect(() => releaseHeldToken, []);
+  // The settings that built the current page. A link token's code works once, so
+  // rebuilding the web view for a later settings change would only replay a spent
+  // code and land the user on "Session expired". Settings are therefore boot
+  // parameters: read when the token mounts, and again only for a new token.
+  const bootSettings = useRef<{
+    token: string;
+    settings: LinkConnectTokenConfiguration['settings'];
+  }>();
 
   useEffect(() => {
     try {
       if (props.linkToken) {
-        if (heldToken.current !== props.linkToken) {
-          releaseHeldToken();
-          if (isReloadOfUsedToken(props.linkToken)) {
-            // Report once per token: a new onExit on each render must not loop.
-            if (!exitedTokens.current.has(props.linkToken)) {
-              exitedTokens.current.add(props.linkToken);
-              props.onExit?.(SESSION_RESTART_REQUIRED);
-            }
-            return undefined;
-          }
-          heldToken.current = props.linkToken;
-          holdToken(props.linkToken);
+        if (bootSettings.current?.token !== props.linkToken) {
+          bootSettings.current = {
+            token: props.linkToken,
+            settings: props.settings,
+          };
         }
+        const settings = bootSettings.current.settings;
         let decodedUrl = decode64(props.linkToken);
 
         if (!isValidUrl(decodedUrl)) {
@@ -76,24 +57,12 @@ const useSDKCallbacks = (props: LinkConnectTokenConfiguration) => {
         }
 
         // Resolved, so 'system' and the same device tag share a page.
-        const settingsLanguage = resolveLanguage(props.settings?.language);
-        const pageKey = [
-          props.linkToken,
-          props.settings?.theme,
-          settingsLanguage,
-          props.settings?.displayFiatCurrency,
-        ].join('|');
-        if (appearanceSnapshot.current?.pageKey !== pageKey) {
-          appearanceSnapshot.current = {
-            pageKey,
-            isDark: Appearance.getColorScheme() === 'dark',
-          };
-        }
-        const deviceIsDark = appearanceSnapshot.current.isDark;
+        const settingsLanguage = resolveLanguage(settings?.language);
+        const deviceIsDark = Appearance.getColorScheme() === 'dark';
 
         // The token can already carry a th (some backends add th=dark);
         // the app's theme replaces it. 'system' is sent as the device's light/dark.
-        const settingsTheme = props.settings?.theme;
+        const settingsTheme = settings?.theme;
         if (settingsTheme) {
           const th =
             settingsTheme === 'system'
@@ -111,7 +80,7 @@ const useSDKCallbacks = (props: LinkConnectTokenConfiguration) => {
         }
 
         // Add the `displayFiatCurrency` to the URL as a `fiatCur` query parameter
-        const settingsFiatCurrency = props.settings?.displayFiatCurrency;
+        const settingsFiatCurrency = settings?.displayFiatCurrency;
         if (settingsFiatCurrency) {
           decodedUrl = addURLParam(decodedUrl, 'fiatCur', settingsFiatCurrency);
         }
@@ -137,13 +106,10 @@ const useSDKCallbacks = (props: LinkConnectTokenConfiguration) => {
       setShowWebView(false);
       isOAuthInProgress.current = false;
     };
-  }, [
-    props.linkToken,
-    props.onExit,
-    props.settings?.language,
-    props.settings?.theme,
-    props.settings?.displayFiatCurrency,
-  ]);
+    // Only the token, deliberately. `onExit` used to be here, so a host passing a
+    // new function identity on every render tore the web view down and replayed a
+    // spent code. The settings used to be here too; see `bootSettings` above.
+  }, [props.linkToken]);
 
   const darkTheme = useMemo(
     () => (linkUrl ? isDarkLinkTheme(linkUrl, systemIsDark) : undefined),
@@ -174,12 +140,7 @@ const useSDKCallbacks = (props: LinkConnectTokenConfiguration) => {
     );
 
   // istanbul ignore next
-  // The first message means Link's JavaScript is running, so the code is being (or has been)
-  // exchanged. The WebView load event is not enough: on Android it also fires after a network
-  // error, and a retry with the same token must still load. After the first message, a retry
-  // with the same token gets session_restart_required and needs a new link token.
   const handleMessage = (event: WebViewMessageEvent) => {
-    if (props.linkToken) markTokenLoaded(props.linkToken);
     const nativeEventData = JSON.parse(event.nativeEvent.data);
     const { type, payload } = nativeEventData;
 

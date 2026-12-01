@@ -455,7 +455,7 @@ describe('useSDKCallbacks – MFS theme', () => {
     }
   });
 
-  test('a settings change that reloads Link re-reads the device theme', () => {
+  test('a settings change after mount does not reload Link', () => {
     mockedResolveLanguage.mockImplementation((language?: string) => language);
     const scheme = jest.spyOn(Appearance, 'getColorScheme').mockReturnValue('light');
     const noThemeToken = Buffer.from(mfsUrl.replace('&th=dark', '')).toString('base64');
@@ -464,13 +464,57 @@ describe('useSDKCallbacks – MFS theme', () => {
         useSDKCallbacks({ linkToken: noThemeToken, settings: { language: p.language } }),
       { initialProps: { language: 'en' } }
     );
-    expect(result.current.darkTheme).toBe(false);
+    const firstUrl = result.current.linkUrl;
+    expect(firstUrl).toContain('lng=en');
 
     scheme.mockReturnValue('dark');
     rerender({ language: 'de' });
 
+    // Reloading here would replay a spent link token and show "Session expired".
+    expect(result.current.linkUrl).toBe(firstUrl);
+    expect(result.current.darkTheme).toBe(false);
+  });
+
+  test('a new link token takes the settings passed with it', () => {
+    mockedResolveLanguage.mockImplementation((language?: string) => language);
+    const noThemeUrl = mfsUrl.replace('&th=dark', '');
+    const { result, rerender } = renderHook(
+      (p: { linkToken: string; language: string }) =>
+        useSDKCallbacks({
+          linkToken: p.linkToken,
+          settings: { language: p.language },
+        }),
+      {
+        initialProps: {
+          linkToken: Buffer.from(noThemeUrl).toString('base64'),
+          language: 'en',
+        },
+      }
+    );
+    expect(result.current.linkUrl).toContain('lng=en');
+
+    rerender({
+      linkToken: Buffer.from(`${noThemeUrl}&next=1`).toString('base64'),
+      language: 'de',
+    });
+
     expect(result.current.linkUrl).toContain('lng=de');
-    expect(result.current.darkTheme).toBe(true);
+  });
+
+  test('a new onExit identity does not re-run the boot effect', () => {
+    const scheme = jest.spyOn(Appearance, 'getColorScheme').mockReturnValue('light');
+    const { rerender } = renderHook(
+      (p: { onExit: () => void }) =>
+        useSDKCallbacks({ linkToken: TOKEN_BASE_ONLY, onExit: p.onExit }),
+      { initialProps: { onExit: jest.fn() } }
+    );
+    expect(scheme).toHaveBeenCalledTimes(1);
+
+    rerender({ onExit: jest.fn() });
+
+    // An inline handler is a new function on every render. Re-running here tore
+    // the web view down and loaded Link again with the same spent link token.
+    expect(scheme).toHaveBeenCalledTimes(1);
   });
 
   test('a language setting that resolves to the same tag keeps the theme', () => {
@@ -544,137 +588,5 @@ describe('useSDKCallbacks: language behaviour', () => {
     );
 
     expect(result.current.linkUrl).not.toContain('lng=');
-  });
-});
-
-describe('useSDKCallbacks with a link token that already loaded', () => {
-  let counter = 0;
-  // Each test needs its own token: loaded tokens are remembered for the whole app process.
-  const newToken = () =>
-    Buffer.from(`https://link.meshconnect.com/?code=${++counter}`).toString(
-      'base64'
-    );
-  // Stable callbacks: renderHook re-renders its callback on every state change, so a new
-  // onExit per render would restart the hook's effect forever.
-  const baseProps = {
-    onExit: jest.fn(),
-    onIntegrationConnected: jest.fn(),
-    onTransferFinished: jest.fn(),
-  };
-
-  // Any message from Link proves its JavaScript ran.
-  const linkMessage = {
-    nativeEvent: { data: JSON.stringify({ type: 'loaded' }) },
-  } as WebViewMessageEvent;
-
-  afterEach(() => {
-    jest.clearAllMocks();
-  });
-
-  test('exits instead of loading it again once the previous screen is gone', () => {
-    const linkToken = newToken();
-    const first = renderHook(() =>
-      useSDKCallbacks({ ...baseProps, linkToken })
-    );
-    act(() => first.result.current.handleMessage(linkMessage));
-    first.unmount();
-
-    const onExit = jest.fn();
-    const second = renderHook(() =>
-      useSDKCallbacks({ ...baseProps, linkToken, onExit })
-    );
-
-    expect(onExit).toHaveBeenCalledTimes(1);
-    expect(onExit).toHaveBeenCalledWith('session_restart_required');
-    expect(second.result.current.linkUrl).toBeNull();
-    expect(second.result.current.showWebView).toBe(false);
-  });
-
-  test('loads it again after a failed load, when Link sent nothing', () => {
-    const linkToken = newToken();
-    const first = renderHook(() =>
-      useSDKCallbacks({ ...baseProps, linkToken })
-    );
-    first.unmount();
-
-    const onExit = jest.fn();
-    const second = renderHook(() =>
-      useSDKCallbacks({ ...baseProps, linkToken, onExit })
-    );
-
-    expect(onExit).not.toHaveBeenCalled();
-    expect(second.result.current.linkUrl).toContain('link.meshconnect.com');
-  });
-
-  test('still loads it for a second screen while the first one is mounted', () => {
-    const linkToken = newToken();
-    const first = renderHook(() =>
-      useSDKCallbacks({ ...baseProps, linkToken })
-    );
-    act(() => first.result.current.handleMessage(linkMessage));
-
-    const onExit = jest.fn();
-    const second = renderHook(() =>
-      useSDKCallbacks({ ...baseProps, linkToken, onExit })
-    );
-
-    expect(onExit).not.toHaveBeenCalled();
-    expect(second.result.current.linkUrl).toContain('link.meshconnect.com');
-    expect(first.result.current.linkUrl).toContain('link.meshconnect.com');
-  });
-
-  test('keeps the page when the same screen re-renders with a new onExit', () => {
-    const linkToken = newToken();
-    const view = renderHook(
-      ({ onExit }) => useSDKCallbacks({ ...baseProps, linkToken, onExit }),
-      { initialProps: { onExit: jest.fn() } }
-    );
-    act(() => view.result.current.handleMessage(linkMessage));
-    const urlBefore = view.result.current.linkUrl;
-
-    const newOnExit = jest.fn();
-    view.rerender({ onExit: newOnExit });
-
-    expect(newOnExit).not.toHaveBeenCalled();
-    expect(view.result.current.linkUrl).toBe(urlBefore);
-    expect(view.result.current.showWebView).toBe(true);
-  });
-
-  test('reports the exit once per mounted screen when the blocked screen re-renders with a new onExit', () => {
-    const linkToken = newToken();
-    const first = renderHook(() =>
-      useSDKCallbacks({ ...baseProps, linkToken })
-    );
-    act(() => first.result.current.handleMessage(linkMessage));
-    first.unmount();
-
-    const firstExit = jest.fn();
-    const blocked = renderHook(
-      ({ onExit }) => useSDKCallbacks({ ...baseProps, linkToken, onExit }),
-      { initialProps: { onExit: firstExit } }
-    );
-    const secondExit = jest.fn();
-    blocked.rerender({ onExit: secondExit });
-
-    expect(firstExit).toHaveBeenCalledTimes(1);
-    expect(secondExit).not.toHaveBeenCalled();
-  });
-
-  test('loads a different token', () => {
-    const loadedToken = newToken();
-    const otherToken = newToken();
-    const first = renderHook(() =>
-      useSDKCallbacks({ ...baseProps, linkToken: loadedToken })
-    );
-    act(() => first.result.current.handleMessage(linkMessage));
-    first.unmount();
-
-    const onExit = jest.fn();
-    const other = renderHook(() =>
-      useSDKCallbacks({ ...baseProps, linkToken: otherToken, onExit })
-    );
-
-    expect(onExit).not.toHaveBeenCalled();
-    expect(other.result.current.linkUrl).toContain('link.meshconnect.com');
   });
 });
