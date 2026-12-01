@@ -98,8 +98,9 @@ export const App = () => {
       onEvent={(event: LinkEventType) => {
         console.log(event);
       }}
-      onExit={(err?: string) => {
-        // use error message
+      onExit={(err) => {
+        // Link sends the exit payload; read the reason with
+        // typeof err === 'object' ? err?.errorMessage : err
       }}
     />
   );
@@ -119,8 +120,10 @@ export default App;
 | `disableDomainWhiteList` | `boolean`                                    | optional          | Disable origin whitelisting[1]                     |
 | `onIntegrationConnected` | `(payload: LinkPayload) => void`             | optional          | Callback called when users connects their accounts |
 | `onTransferFinished`     | `(payload: TransferFinishedPayload) => void` | optional          | Callback called when a crypto transfer is executed |
-| `onExit`                 | `(err?: string) => void`                     | optional          | Called when Link closes                            |
+| `onExit`                 | `(err?: string \| LinkExitPayload) => void`  | optional          | Called when Link closes[2]                         |
 | `onEvent`                | `(event: LinkEventType) => void`             | optional          | Callback called when an event is triggered         |
+
+[2] Link sends the whole exit payload, so read the reason with `typeof err === 'object' ? err?.errorMessage : err`. A plain string means the SDK itself could not start Link. See [Used link tokens](#used-link-tokens).
 
 The `LinkSettings` option allows to configure the Link behaviour:
 
@@ -201,7 +204,7 @@ Create a new link token for every open, and never reopen with one that has alrea
 ## V1 -> V2 migration guide
 
 In Mesh Connect React Native SDK v2, `url` prop is removed from `LinkConnect` component. You should use `linkToken` prop instead of `url` prop.
-`orError` and `onClose` props are combined with `onExit` callback with an optional error message argument.
+`orError` and `onClose` props are combined with the `onExit` callback, which receives Link's exit payload (or, for a setup failure inside the SDK, a plain message string).
 
 Following are the renamed props:
 
