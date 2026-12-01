@@ -512,8 +512,9 @@ describe('useSDKCallbacks – MFS theme', () => {
 
     rerender({ onExit: jest.fn() });
 
-    // An inline handler is a new function on every render. Re-running here tore
-    // the web view down and loaded Link again with the same spent link token.
+    // A guard, not a regression test: before the dependency was dropped the
+    // effect did re-run here, but the run was redundant and changed nothing the
+    // user could see. It stays so a later change cannot make that rerun matter.
     expect(scheme).toHaveBeenCalledTimes(1);
   });
 

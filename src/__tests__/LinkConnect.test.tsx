@@ -17,6 +17,9 @@ jest.mock('react-native/Libraries/Utilities/useColorScheme', () => {
 var mockReload = jest.fn();
 var mockInject = jest.fn();
 var mockGoBack = jest.fn();
+// One call per WebView mount. A second call for the same link token means Link
+// was loaded again with a code that is already spent (PRG-2530).
+var mockWebViewMount = jest.fn();
 
 jest.mock('react-native-webview', () => {
   const React = require('react');
@@ -28,6 +31,9 @@ jest.mock('react-native-webview', () => {
         injectJavaScript: mockInject,
         goBack: mockGoBack,
       }));
+      React.useEffect(() => {
+        mockWebViewMount(props.source?.uri);
+      }, []);
       return React.createElement(View, props);
     }),
   };
@@ -154,6 +160,80 @@ describe('LinkConnect Component', () => {
   it('renders correctly when linkToken is provided', () => {
     const tree = render(<LinkConnect linkToken={SAMPLE_LINK_TOKEN} />).toJSON();
     expect(tree).toMatchSnapshot();
+  });
+
+  /**
+   * PRG-2530. A link token's code works once, so a second WebView mount for the
+   * same token loads Link with a spent code and the user gets "Session expired".
+   * The host app that reported this resolves its display currency after Link has
+   * already mounted, which is the case that actually remounted.
+   *
+   * The `onExit` case below is a guard, not a regression test: that dependency
+   * made the effect re-run, but the teardown and rebuild happened in one commit
+   * so no remount reached the user. It is here so a later change cannot turn
+   * that rerun into one.
+   */
+  describe('does not remount the web view for the same link token', () => {
+    beforeEach(() => {
+      mockWebViewMount.mockClear();
+    });
+
+    it('when a setting changes after mount', async () => {
+      const { rerender } = render(
+        <LinkConnect
+          linkToken={SAMPLE_LINK_TOKEN}
+          settings={{ displayFiatCurrency: 'USD' }}
+        />
+      );
+      await waitFor(() => expect(mockWebViewMount).toHaveBeenCalledTimes(1));
+
+      rerender(
+        <LinkConnect
+          linkToken={SAMPLE_LINK_TOKEN}
+          settings={{ displayFiatCurrency: 'EUR' }}
+        />
+      );
+
+      expect(mockWebViewMount).toHaveBeenCalledTimes(1);
+      // The settings that built the page stay; a new one needs a new token.
+      expect(mockWebViewMount.mock.calls[0][0]).toContain('fiatCur=USD');
+    });
+
+    it('when the host passes a new onExit on every render', async () => {
+      const { rerender } = render(
+        <LinkConnect linkToken={SAMPLE_LINK_TOKEN} onExit={() => undefined} />
+      );
+      await waitFor(() => expect(mockWebViewMount).toHaveBeenCalledTimes(1));
+
+      rerender(
+        <LinkConnect linkToken={SAMPLE_LINK_TOKEN} onExit={() => undefined} />
+      );
+
+      expect(mockWebViewMount).toHaveBeenCalledTimes(1);
+    });
+
+    it('but does mount again for a different link token', async () => {
+      const { rerender } = render(
+        <LinkConnect
+          linkToken={SAMPLE_LINK_TOKEN}
+          settings={{ displayFiatCurrency: 'USD' }}
+        />
+      );
+      await waitFor(() => expect(mockWebViewMount).toHaveBeenCalledTimes(1));
+
+      const nextToken = Buffer.from(
+        `${Buffer.from(SAMPLE_LINK_TOKEN, 'base64').toString()}&next=1`
+      ).toString('base64');
+      rerender(
+        <LinkConnect
+          linkToken={nextToken}
+          settings={{ displayFiatCurrency: 'EUR' }}
+        />
+      );
+
+      await waitFor(() => expect(mockWebViewMount).toHaveBeenCalledTimes(2));
+      expect(mockWebViewMount.mock.calls[1][0]).toContain('fiatCur=EUR');
+    });
   });
 
   it('handles onError callback for invalid linkToken', () => {
