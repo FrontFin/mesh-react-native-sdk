@@ -18,9 +18,11 @@ import {
   DEFAULT_BACKUP_WIDGET_ORIGIN,
   LinkConnect,
   LinkEventType,
+  LinkExitPayload,
   LinkPayload,
   MeshBackupConfig,
   MeshBackupJitStatusResult,
+  SESSION_RESTART_REQUIRED,
   TransferFinishedPayload,
   TransferFinishedSuccessPayload,
 } from '@meshconnect/react-native-link-sdk';
@@ -28,6 +30,10 @@ import Reports from './components/reports';
 import {LARGE_DESTINATIONS} from './largeDemoDestinations';
 
 const layout_width = Dimensions.get('window').width;
+
+/** Link sends the whole exit payload; older builds send a plain message. */
+const exitReason = (err?: string | LinkExitPayload) =>
+  typeof err === 'object' ? err?.errorMessage : err;
 
 // The example follows the device appearance (Settings ▸ Display, or ⇧⌘A in the
 // iOS Simulator). The SDK flows get the same via `theme: 'system'`.
@@ -267,8 +273,8 @@ export default function App() {
               setBackupTier(event.payload.to);
             }
           }}
-          onExit={(err?: string) => {
-            console.log('Backup onExit called:', err);
+          onExit={(err) => {
+            console.log('Backup onExit called:', exitReason(err));
             setBackupView(false);
           }}
         />
@@ -307,8 +313,13 @@ export default function App() {
         onEvent={(event: LinkEventType) => {
           console.log('Event received:', event);
         }}
-        onExit={(err?: string) => {
-          console.log('onExit called:', err);
+        onExit={(err) => {
+          const reason = exitReason(err);
+          console.log('onExit called:', reason);
+          if (reason === SESSION_RESTART_REQUIRED) {
+            // The link token was already used. Create a new one to open Link again.
+            console.log('Link needs a fresh link token');
+          }
           setView(false);
           setLinkToken('');
         }}

@@ -455,7 +455,7 @@ describe('useSDKCallbacks – MFS theme', () => {
     }
   });
 
-  test('a settings change that reloads Link re-reads the device theme', () => {
+  test('a settings change after mount does not reload Link', () => {
     mockedResolveLanguage.mockImplementation((language?: string) => language);
     const scheme = jest.spyOn(Appearance, 'getColorScheme').mockReturnValue('light');
     const noThemeToken = Buffer.from(mfsUrl.replace('&th=dark', '')).toString('base64');
@@ -464,13 +464,58 @@ describe('useSDKCallbacks – MFS theme', () => {
         useSDKCallbacks({ linkToken: noThemeToken, settings: { language: p.language } }),
       { initialProps: { language: 'en' } }
     );
-    expect(result.current.darkTheme).toBe(false);
+    const firstUrl = result.current.linkUrl;
+    expect(firstUrl).toContain('lng=en');
 
     scheme.mockReturnValue('dark');
     rerender({ language: 'de' });
 
+    // Reloading here would replay a spent link token and show "Session expired".
+    expect(result.current.linkUrl).toBe(firstUrl);
+    expect(result.current.darkTheme).toBe(false);
+  });
+
+  test('a new link token takes the settings passed with it', () => {
+    mockedResolveLanguage.mockImplementation((language?: string) => language);
+    const noThemeUrl = mfsUrl.replace('&th=dark', '');
+    const { result, rerender } = renderHook(
+      (p: { linkToken: string; language: string }) =>
+        useSDKCallbacks({
+          linkToken: p.linkToken,
+          settings: { language: p.language },
+        }),
+      {
+        initialProps: {
+          linkToken: Buffer.from(noThemeUrl).toString('base64'),
+          language: 'en',
+        },
+      }
+    );
+    expect(result.current.linkUrl).toContain('lng=en');
+
+    rerender({
+      linkToken: Buffer.from(`${noThemeUrl}&next=1`).toString('base64'),
+      language: 'de',
+    });
+
     expect(result.current.linkUrl).toContain('lng=de');
-    expect(result.current.darkTheme).toBe(true);
+  });
+
+  test('a new onExit identity does not re-run the boot effect', () => {
+    const scheme = jest.spyOn(Appearance, 'getColorScheme').mockReturnValue('light');
+    const { rerender } = renderHook(
+      (p: { onExit: () => void }) =>
+        useSDKCallbacks({ linkToken: TOKEN_BASE_ONLY, onExit: p.onExit }),
+      { initialProps: { onExit: jest.fn() } }
+    );
+    expect(scheme).toHaveBeenCalledTimes(1);
+
+    rerender({ onExit: jest.fn() });
+
+    // A guard, not a regression test: before the dependency was dropped the
+    // effect did re-run here, but the run was redundant and changed nothing the
+    // user could see. It stays so a later change cannot make that rerun matter.
+    expect(scheme).toHaveBeenCalledTimes(1);
   });
 
   test('a language setting that resolves to the same tag keeps the theme', () => {
