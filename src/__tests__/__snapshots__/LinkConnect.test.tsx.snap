@@ -12,7 +12,7 @@ exports[`LinkConnect Component renders correctly when linkToken is provided 1`] 
   <RCTSafeAreaView
     style={
       {
-        "backgroundColor": "#F3F4F5",
+        "backgroundColor": "#1C1C1C",
         "flex": 0,
       }
     }
@@ -20,7 +20,7 @@ exports[`LinkConnect Component renders correctly when linkToken is provided 1`] 
   <RCTSafeAreaView
     style={
       {
-        "backgroundColor": "#FBFBFB",
+        "backgroundColor": "#1C1C1C",
         "flex": 1,
       }
     }
@@ -35,7 +35,7 @@ exports[`LinkConnect Component renders correctly when linkToken is provided 1`] 
       <View
         style={
           {
-            "backgroundColor": "#FBFBFB",
+            "backgroundColor": "#1C1C1C",
             "bottom": 0,
             "left": 0,
             "position": "absolute",
@@ -51,7 +51,7 @@ exports[`LinkConnect Component renders correctly when linkToken is provided 1`] 
         domStorageEnabled={true}
         injectedJavaScript="
     window.meshSdkPlatform='reactNative';
-    window.meshSdkVersion='2.6.0';
+    window.meshSdkVersion='2.6.1';
   "
         javaScriptCanOpenWindowsAutomatically={true}
         javaScriptEnabled={true}
@@ -107,7 +107,7 @@ exports[`LinkConnect Component renders correctly when linkToken is provided 1`] 
         startInLoadingState={true}
         style={
           {
-            "backgroundColor": "#FBFBFB",
+            "backgroundColor": "#1C1C1C",
           }
         }
         testID="webview"
@@ -117,7 +117,7 @@ exports[`LinkConnect Component renders correctly when linkToken is provided 1`] 
   <RCTSafeAreaView
     style={
       {
-        "backgroundColor": "#FBFBFB",
+        "backgroundColor": "#1C1C1C",
         "flex": 0,
       }
     }

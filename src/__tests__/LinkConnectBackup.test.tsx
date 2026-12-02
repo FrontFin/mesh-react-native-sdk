@@ -1,11 +1,11 @@
 /* eslint-disable */
 import React from 'react';
-import { Alert, Appearance, AppState, BackHandler } from 'react-native';
+import { Alert, Appearance, AppState, BackHandler, StatusBar } from 'react-native';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { LinkConnectBackup } from '../components/LinkConnectBackup';
 import {
-  DARK_THEME_COLOR_BOTTOM,
   DEFAULT_BACKUP_WIDGET_ORIGIN,
+  LINK_COLORS,
   TIER1_READY_TIMEOUT_MS,
   TIER2_READY_TIMEOUT_MS,
 } from '../constant';
@@ -526,9 +526,25 @@ describe('LinkConnectBackup', () => {
       // System resolves to the device scheme — passed to the widget as theme=dark.
       expect(webview.props.source.uri).toContain('theme=dark');
       expect(webview.props.source.uri).not.toContain('theme=system');
-      expect(webview.props.style.backgroundColor).toBe(DARK_THEME_COLOR_BOTTOM);
+      expect(webview.props.style.backgroundColor).toBe(LINK_COLORS.dark);
     });
   });
+
+  it.each([
+    ['dark', LINK_COLORS.dark],
+    ['light', LINK_COLORS.light],
+  ] as const)(
+    'paints the %s safe areas in the same color as the widget WebView',
+    async (theme, color) => {
+      const { getByTestId, UNSAFE_getByType } = render(
+        <LinkConnectBackup backupConfig={CONFIG} settings={{ theme }} />
+      );
+      await waitFor(() => {
+        expect(getByTestId('webview').props.style.backgroundColor).toBe(color);
+        expect(UNSAFE_getByType(StatusBar).props.backgroundColor).toBe(color);
+      });
+    }
+  );
 
   it.each([
     ['dark', 'theme=dark'],
@@ -582,7 +598,7 @@ describe('LinkConnectBackup', () => {
     );
     await waitFor(() => {
       expect(getByTestId('webview').props.style.backgroundColor).toBe(
-        DARK_THEME_COLOR_BOTTOM
+        LINK_COLORS.dark
       );
     });
   });

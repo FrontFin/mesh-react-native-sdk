@@ -1,9 +1,6 @@
-export const DARK_THEME_COLOR_TOP = '#1E1E24';
-export const LIGHT_THEME_COLOR_TOP = '#F3F4F5';
-export const DARK_THEME_COLOR_BOTTOM = '#0E0D0D';
-export const LIGHT_THEME_COLOR_BOTTOM = '#FBFBFB';
-export const MFS_DARK_THEME_COLOR = '#1C1C1C';
-export const MFS_LIGHT_THEME_COLOR = '#F9F9F9';
+// The color of the status bar, nav bar and background around Link, one per theme, for every Link
+// version.
+export const LINK_COLORS = { dark: '#1C1C1C', light: '#F9F9F9' } as const;
 
 /**
  * Default origin for the standalone backup deposit widget (OR-449). This is the

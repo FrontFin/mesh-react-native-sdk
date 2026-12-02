@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Appearance } from 'react-native';
 import { WebViewMessageEvent } from 'react-native-webview';
 import { WebViewNativeEvent } from 'react-native-webview/lib/WebViewTypes';
@@ -6,13 +6,9 @@ import { WebViewNativeEvent } from 'react-native-webview/lib/WebViewTypes';
 import {
   decode64,
   isValidUrl,
-  addURLParam,
-  removeURLParam,
-  isDarkLinkTheme,
-  isMfsLinkUrl,
-  resolveLanguage,
+  buildLinkUrl,
+  LinkUrl,
 } from '../utils';
-import { sdkSpecs } from '../utils/sdkConfig';
 import {
   AccessTokenPayload,
   DelayedAuthPayload,
@@ -24,12 +20,9 @@ import {
 } from '../';
 
 const useSDKCallbacks = (props: LinkConnectTokenConfiguration) => {
-  const [linkUrl, setLinkUrl] = useState<string | null>(null);
+  const [link, setLink] = useState<LinkUrl | null>(null);
   const [showWebView, setShowWebView] = useState(false);
   const [showNativeNavbar, setShowNativeNavbar] = useState(false);
-  // Read once per Link page, like the page itself: Link doesn't follow a device
-  // switch mid-session.
-  const [systemIsDark, setSystemIsDark] = useState(false);
   const isOAuthInProgress = useRef(false);
   // The settings that built the current page. A link token's code works once, so
   // rebuilding the web view for a later settings change would only replay a spent
@@ -49,49 +42,21 @@ const useSDKCallbacks = (props: LinkConnectTokenConfiguration) => {
             settings: props.settings,
           };
         }
-        const settings = bootSettings.current.settings;
-        let decodedUrl = decode64(props.linkToken);
+        const decodedUrl = decode64(props.linkToken);
 
         if (!isValidUrl(decodedUrl)) {
           throw new Error('Invalid link token provided');
         }
 
-        // Resolved, so 'system' and the same device tag share a page.
-        const settingsLanguage = resolveLanguage(settings?.language);
-        const deviceIsDark = Appearance.getColorScheme() === 'dark';
-
-        // The token can already carry a th (some backends add th=dark);
-        // the app's theme replaces it. 'system' is sent as the device's light/dark.
-        const settingsTheme = settings?.theme;
-        if (settingsTheme) {
-          const th =
-            settingsTheme === 'system'
-              ? deviceIsDark
-                ? 'dark'
-                : 'light'
-              : settingsTheme;
-          decodedUrl = addURLParam(removeURLParam(decodedUrl, 'th'), 'th', th);
-        }
-
-        // Add the `language` to the URL as a `lng` query parameter.
-        // `'system'` resolves to the device locale (see resolveLanguage).
-        if (settingsLanguage) {
-          decodedUrl = addURLParam(decodedUrl, 'lng', settingsLanguage);
-        }
-
-        // Add the `displayFiatCurrency` to the URL as a `fiatCur` query parameter
-        const settingsFiatCurrency = settings?.displayFiatCurrency;
-        if (settingsFiatCurrency) {
-          decodedUrl = addURLParam(decodedUrl, 'fiatCur', settingsFiatCurrency);
-        }
-
-        if (!/[?&]platform=/.test(decodedUrl)) {
-          decodedUrl = addURLParam(decodedUrl, 'platform', sdkSpecs.platform);
-        }
-
-        // Save the decoded URL to state to load in the WebView
-        setSystemIsDark(deviceIsDark);
-        setLinkUrl(decodedUrl);
+        // The device is read once per Link page, like the page itself: Link doesn't follow a
+        // device switch mid-session.
+        setLink(
+          buildLinkUrl(
+            decodedUrl,
+            bootSettings.current.settings,
+            Appearance.getColorScheme() === 'dark'
+          )
+        );
         setShowWebView(true);
       }
       // eslint-disable-next-line
@@ -102,7 +67,7 @@ const useSDKCallbacks = (props: LinkConnectTokenConfiguration) => {
     }
 
     return () => {
-      setLinkUrl(null);
+      setLink(null);
       setShowWebView(false);
       isOAuthInProgress.current = false;
     };
@@ -111,14 +76,8 @@ const useSDKCallbacks = (props: LinkConnectTokenConfiguration) => {
     // spent code. The settings used to be here too; see `bootSettings` above.
   }, [props.linkToken]);
 
-  const darkTheme = useMemo(
-    () => (linkUrl ? isDarkLinkTheme(linkUrl, systemIsDark) : undefined),
-    [linkUrl, systemIsDark]
-  );
-  const isMfs = useMemo(
-    () => (linkUrl ? isMfsLinkUrl(linkUrl) : false),
-    [linkUrl]
-  );
+  const linkUrl = link?.url ?? null;
+  const darkTheme = link?.isDarkTheme;
 
   // istanbul ignore next
   const showCloseAlert = () =>
@@ -230,7 +189,6 @@ const useSDKCallbacks = (props: LinkConnectTokenConfiguration) => {
     showWebView,
     showNativeNavbar,
     darkTheme,
-    isMfs,
     isOAuthInProgress, // MutableRefObject<boolean> — read .current in callbacks
     handleMessage,
     handleNavState,

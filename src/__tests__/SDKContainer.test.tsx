@@ -31,7 +31,7 @@ describe('SDKContainer', () => {
     );
     const statusBar = UNSAFE_getByType(StatusBar);
     expect(statusBar.props.barStyle).toBe('light-content');
-    expect(statusBar.props.backgroundColor).toBe('#1E1E24');
+    expect(statusBar.props.backgroundColor).toBe('#1C1C1C');
   });
 
   test('uses dark status bar content on light theme', () => {
@@ -40,6 +40,6 @@ describe('SDKContainer', () => {
     );
     const statusBar = UNSAFE_getByType(StatusBar);
     expect(statusBar.props.barStyle).toBe('dark-content');
-    expect(statusBar.props.backgroundColor).toBe('#F3F4F5');
+    expect(statusBar.props.backgroundColor).toBe('#F9F9F9');
   });
 });

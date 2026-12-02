@@ -1,6 +1,6 @@
 /* istanbul ignore file */
 import { StyleSheet } from 'react-native';
-import { getThemeColors } from '../utils/theme';
+import { getThemeColor } from '../utils/theme';
 
 const createNavBarStyles = (backgroundColor: string) => StyleSheet.create({
   navBarContainer: {
@@ -30,8 +30,8 @@ const createNavBarStyles = (backgroundColor: string) => StyleSheet.create({
   },
 });
 
-export const useSDKStyles = (isDarkTheme: boolean, isMfs = false) => {
-const backgroundColor = getThemeColors(isDarkTheme, isMfs).top;
+export const useSDKStyles = (isDarkTheme: boolean) => {
+  const backgroundColor = getThemeColor(isDarkTheme);
 
   const statusBarStyle = {
     backgroundColor,

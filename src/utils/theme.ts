@@ -1,86 +1,89 @@
-import { decode64 } from './base64';
-import { decodeLinkStyle } from './styleHelpers';
-import { getFirstURLParam, urlSearchParams } from './urlHelpers';
-import {
-  DARK_THEME_COLOR_BOTTOM,
-  DARK_THEME_COLOR_TOP,
-  LIGHT_THEME_COLOR_BOTTOM,
-  LIGHT_THEME_COLOR_TOP,
-  MFS_DARK_THEME_COLOR,
-  MFS_LIGHT_THEME_COLOR,
-} from '../constant';
-import { LinkTheme } from '../types';
+import { decodeJsonParam } from './styleHelpers';
+import { getFirstURLParam } from './urlHelpers';
+import { LINK_COLORS } from '../constant';
 
-// Type guard to check if a string is a valid LinkTheme
-function isLinkTheme(theme: string | undefined): theme is LinkTheme {
-  return theme === 'light' || theme === 'dark' || theme === 'system';
-}
+type Theme = 'light' | 'dark';
 
-// Extracts the theme from the link token's `link_style` query parameter, if present.
-export function extractThemeFromToken(
-  decodedUrl: string
-): LinkTheme | undefined {
-  const queryParams = urlSearchParams(decodedUrl);
-  const styleParam = queryParams['link_style'];
-  const style = decodeLinkStyle(styleParam);
-  return isLinkTheme(style?.th) ? style.th : undefined;
-}
+// What link-v2 shows when nothing sets a theme.
+const DEFAULT_THEME: Theme = 'dark';
 
-const decodeBase64Url = (value: string) => {
-  const base64 = value.replace(/-/g, '+').replace(/_/g, '/');
-  return decode64(base64 + '='.repeat((4 - (base64.length % 4)) % 4));
-};
+const SESSION_THEMES = new Map<unknown, Theme>([
+  ['LINK_THEME_DARK', 'dark'],
+  ['LINK_THEME_LIGHT', 'light'],
+]);
 
-// The latest Link's `token` param, validated the way Link does; undefined for older links.
-const getMfsTokenEnvelope = (url: string) => {
-  const token = getFirstURLParam(url, 'token');
-  if (!token) return undefined;
-  try {
-    const envelope = JSON.parse(decodeBase64Url(token));
-    const isEnvelope =
-      envelope !== null &&
-      typeof envelope === 'object' &&
-      typeof envelope.v === 'number' &&
-      typeof envelope.c === 'string' &&
-      envelope.c.length > 0;
-    return isEnvelope ? (envelope as { th?: unknown }) : undefined;
-  } catch {
-    return undefined;
-  }
-};
+/** The theme a session token names; undefined for "match the device" or anything unknown. */
+const toSessionTheme = (value: unknown): Theme | undefined =>
+  SESSION_THEMES.get(value);
 
-export const isMfsLinkUrl = (url: string) => getMfsTokenEnvelope(url) !== undefined;
+type PageStyle = { th?: unknown };
 
 /**
- * Whether Link will render dark, resolved the way the page does so the native
- * background matches it: the first `th` param wins, then legacy `link_style`,
- * then the latest Link token's theme. Such a token without a theme follows the device;
- * legacy links default to light.
+ * The session token's content (`token` param), checked the way Link checks it. Undefined for a
+ * legacy link, which has no such token. The token is not signed, so nothing in it is trusted.
  */
-export const isDarkLinkTheme = (url: string, systemIsDark: boolean) => {
-  const th = getFirstURLParam(url, 'th');
-  if (th === 'dark' || th === 'light') return th === 'dark';
-
-  const linkStyleTheme = extractThemeFromToken(url);
-  if (linkStyleTheme === 'system') return systemIsDark;
-  if (linkStyleTheme) return linkStyleTheme === 'dark';
-
-  const envelope = getMfsTokenEnvelope(url);
-  if (!envelope) return false;
-  if (envelope.th === 'LINK_THEME_DARK') return true;
-  if (envelope.th === 'LINK_THEME_LIGHT') return false;
-  return systemIsDark;
+const readSessionToken = (url: string): PageStyle | undefined => {
+  const token = decodeJsonParam(getFirstURLParam(url, 'token'));
+  return typeof token?.v === 'number' &&
+    typeof token.c === 'string' &&
+    token.c.length > 0
+    ? token
+    : undefined;
 };
 
-// Latest Link canvas colors (--color-bg-canvas-dark/light in FrontFin/link
-// packages/ui/src/styles/tailwind.css), so the native background has no seam with the page.
-export const getThemeColors = (isDarkTheme: boolean, isMfs = false) => {
-  if (isMfs) {
-    const color = isDarkTheme ? MFS_DARK_THEME_COLOR : MFS_LIGHT_THEME_COLOR;
-    return { top: color, bottom: color };
-  }
+/** `light` and `dark` as they are, undefined for anything else (`system` included). */
+const toFixedTheme = (value: unknown): Theme | undefined =>
+  value === 'light' || value === 'dark' ? value : undefined;
+
+/** Marks a choice that is left to the device. */
+const DEVICE = 'device';
+
+/** link-v2's reading of its theme value: dark, the device for system, light for anything else. */
+const toLegacyChoice = (value: unknown): Theme | typeof DEVICE => {
+  if (!value) return DEFAULT_THEME;
+  if (value === 'dark') return 'dark';
+  return value === 'system' ? DEVICE : 'light';
+};
+
+/** The color around Link for the theme. */
+export const getThemeColor = (isDarkTheme: boolean) =>
+  isDarkTheme ? LINK_COLORS.dark : LINK_COLORS.light;
+
+/**
+ * The theme Link opens in, read from the URL the way the page reads it, so the status bar, nav bar
+ * and background are dark when Link is dark and light when Link is light.
+ *
+ * A link with a session token (MFS), first one set wins:
+ * 1. `th=light` or `th=dark` in the URL (the app's choice, or the one the token came with)
+ * 2. the theme in the session token
+ * 3. the device (`th=system` and anything else)
+ *
+ * A legacy link (link-v2) reads `th`, or `link_style.th` when `th` is empty: `dark` is dark,
+ * `system` is the device, anything else is light. With neither set it opens dark.
+ *
+ * `themeToWrite` is set whenever the theme comes from the device. The WebView can read the device
+ * differently from the app (a host app with a dark-only Android theme), so the caller writes this
+ * resolved theme into the URL and Link follows the same reading as the bars.
+ */
+export const resolveLinkAppearance = (
+  url: string,
+  systemIsDark: boolean
+): { isDarkTheme: boolean; themeToWrite?: Theme } => {
+  const sessionToken = readSessionToken(url);
+  const linkStyle = sessionToken
+    ? undefined
+    : (decodeJsonParam(getFirstURLParam(url, 'link_style')) as
+        | PageStyle
+        | undefined);
+  const urlTheme = getFirstURLParam(url, 'th');
+
+  const choice: Theme | typeof DEVICE = sessionToken
+    ? toFixedTheme(urlTheme) ?? toSessionTheme(sessionToken.th) ?? DEVICE
+    : toLegacyChoice(urlTheme || linkStyle?.th);
+  const deviceTheme: Theme = systemIsDark ? 'dark' : 'light';
+  const theme = choice === DEVICE ? deviceTheme : choice;
   return {
-    top: isDarkTheme ? DARK_THEME_COLOR_TOP : LIGHT_THEME_COLOR_TOP,
-    bottom: isDarkTheme ? DARK_THEME_COLOR_BOTTOM : LIGHT_THEME_COLOR_BOTTOM,
+    isDarkTheme: theme === 'dark',
+    ...(choice === DEVICE ? { themeToWrite: theme } : {}),
   };
 };

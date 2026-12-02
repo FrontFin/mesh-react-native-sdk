@@ -20,10 +20,9 @@ import { OFFLINE_WIDGET_HTML, withWidgetTheme } from '../backup-bundle';
 import {
   BACKUP_CONFIG_MESSAGE_TYPE,
   BACKUP_JIT_RESPONSE_MESSAGE_TYPE,
-  DARK_THEME_COLOR_BOTTOM,
   DEFAULT_BACKUP_WIDGET_ORIGIN,
-  LIGHT_THEME_COLOR_BOTTOM,
 } from '../constant';
+import { getThemeColor } from '../utils/theme';
 
 /** Best-effort message from an unknown thrown value, for JIT failure reporting. */
 const errorMessage = (e: unknown): string =>
@@ -72,9 +71,7 @@ const LoadingComponentWebview = ({ darkTheme }: { darkTheme: boolean }) => {
         left: 0,
         right: 0,
         bottom: 0,
-        backgroundColor: darkTheme
-          ? DARK_THEME_COLOR_BOTTOM
-          : LIGHT_THEME_COLOR_BOTTOM,
+        backgroundColor: getThemeColor(darkTheme),
       }}
     />
   );
@@ -421,6 +418,8 @@ export const LinkConnectBackup = (props: LinkConnectBackupConfiguration) => {
     return null;
   }
 
+  const backgroundColor = getThemeColor(isDark);
+
   return (
     <SDKWrapperComponent isDarkTheme={isDark}>
       {/* Deposit-only: the widget owns its own in-funnel navigation, so there is
@@ -468,11 +467,7 @@ export const LinkConnectBackup = (props: LinkConnectBackupConfiguration) => {
         {(token) => (
       <WebView
         bounces={false}
-        style={{
-          backgroundColor: isDark
-            ? DARK_THEME_COLOR_BOTTOM
-            : LIGHT_THEME_COLOR_BOTTOM,
-        }}
+        style={{ backgroundColor }}
         testID={'webview'}
         ref={webViewRef}
         // Tier 1 loads the widget from its origin; Tier 2 loads the bundled

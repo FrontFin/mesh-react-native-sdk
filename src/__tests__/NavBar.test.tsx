@@ -1,4 +1,5 @@
 import React from 'react';
+import { Image } from 'react-native';
 import { render, fireEvent } from '@testing-library/react-native';
 import { NavBar } from '../components/NavBar';
 
@@ -44,5 +45,24 @@ describe('NavBar', () => {
     fireEvent.press(getByTestId('close-button'));
 
     expect(showCloseAlertMock).toHaveBeenCalledTimes(1);
+  });
+
+  test('picks the color and the icons from the theme', () => {
+    const cases = [
+      { isDarkTheme: true, color: '#1C1C1C', icons: 'dark' },
+      { isDarkTheme: false, color: '#F9F9F9', icons: 'light' },
+    ];
+    for (const { isDarkTheme, color, icons } of cases) {
+      const { getByTestId, UNSAFE_getAllByType, unmount } = render(
+        <NavBar goBack={jest.fn()} showCloseAlert={jest.fn()} isDarkTheme={isDarkTheme} />
+      );
+      expect(getByTestId('native-navbar').props.style.backgroundColor).toBe(color);
+      const uris = UNSAFE_getAllByType(Image).map((image) => image.props.source.testUri);
+      expect(uris).toEqual([
+        `../../../src/assets/chevron-left-${icons}.png`,
+        `../../../src/assets/cross-1-small-${icons}.png`,
+      ]);
+      unmount();
+    }
   });
 });

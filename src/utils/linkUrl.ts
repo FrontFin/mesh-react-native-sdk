@@ -1,0 +1,53 @@
+import { resolveLanguage } from './language';
+import { sdkSpecs } from './sdkConfig';
+import { resolveLinkAppearance } from './theme';
+import { setURLParams } from './urlHelpers';
+import { LinkSettings } from '../types';
+
+/** The URL to open and whether it opens dark. */
+export type LinkUrl = {
+  url: string;
+  isDarkTheme: boolean;
+};
+
+const APP_THEMES = new Set(['light', 'dark', 'system']);
+
+/**
+ * The token URL with the params the app set (`th`, `lng`, `fiatCur`, plus `platform`) replacing any
+ * already in it; the rest of the URL stays byte for byte. `system` is sent as `system` here.
+ */
+const buildPageUrl = (
+  linkUrl: string,
+  settings: LinkSettings | undefined
+): string => {
+  const language = resolveLanguage(settings?.language);
+  const fiatCurrency = settings?.displayFiatCurrency?.trim();
+
+  const params: Record<string, string> = {};
+  if (settings?.theme && APP_THEMES.has(settings.theme)) {
+    params.th = settings.theme;
+  }
+  if (language) params.lng = language;
+  if (fiatCurrency) params.fiatCur = fiatCurrency;
+  params.platform = sdkSpecs.platform;
+
+  return setURLParams(linkUrl, params);
+};
+
+/**
+ * Builds the Link URL like the other mobile SDKs (see buildPageUrl). When the device decides the
+ * theme, the resolved `light` or `dark` is written instead, so Link and the bars read the device the
+ * same way. Also returns the theme Link opens with; see resolveLinkAppearance.
+ */
+export const buildLinkUrl = (
+  linkUrl: string,
+  settings: LinkSettings | undefined,
+  systemIsDark: boolean
+): LinkUrl => {
+  const url = buildPageUrl(linkUrl, settings);
+  const { isDarkTheme, themeToWrite } = resolveLinkAppearance(url, systemIsDark);
+  return {
+    url: themeToWrite ? setURLParams(url, { th: themeToWrite }) : url,
+    isDarkTheme,
+  };
+};
