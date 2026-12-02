@@ -1,5 +1,4 @@
-import { LEGACY_LINK_COLORS, LINK_COLORS } from '../constant';
-import { getThemeColor, isDarkColor, resolveLinkAppearance } from '../utils/theme';
+import { getThemeColor, resolveLinkAppearance } from '../utils/theme';
 
 const base64Url = (json: string) =>
   Buffer.from(json)
@@ -109,69 +108,9 @@ describe('resolveLinkAppearance: theme of a legacy link', () => {
   });
 });
 
-describe('resolveLinkAppearance: background color', () => {
-  const background = (url: string, systemIsDark: boolean) =>
-    resolveLinkAppearance(url, systemIsDark).backgroundColor;
-
-  test("uses the page's bgd on a dark theme and bgl on a light theme, from the token", () => {
-    const envelope = { v: 1, c: 'client', bgl: '#112233', bgd: '#445566' };
-    expect(background(sessionUrl(envelope, '&th=dark'), false)).toBe('#445566');
-    expect(background(sessionUrl(envelope, '&th=light'), true)).toBe('#112233');
-  });
-
-  test('and from link_style on a legacy link', () => {
-    const style = { bgl: '#112233', bgd: '#445566' };
-    expect(background(legacyUrl(style, '&th=dark'), false)).toBe('#445566');
-    expect(background(legacyUrl(style, '&th=light'), true)).toBe('#112233');
-  });
-
-  test('a short hex is expanded and the alpha is dropped', () => {
-    const color = (bgd: string) =>
-      background(sessionUrl({ v: 1, c: 'client', bgd }, '&th=dark'), false);
-    expect(color('#abc')).toBe('#aabbcc');
-    expect(color('#abcd')).toBe('#aabbcc');
-    expect(color('#11223344')).toBe('#112233');
-    expect(color('#ABCDEF')).toBe('#ABCDEF');
-  });
-
-  test('a missing or invalid color falls back, for each theme on its own', () => {
-    for (const bad of ['red', 'rgb(1,2,3)', '#12', '#12345', '#ggg', '', 123, null]) {
-      const envelope = { v: 1, c: 'client', bgd: bad };
-      expect(background(sessionUrl(envelope, '&th=dark'), false)).toBe('#1C1C1C');
-    }
-    // only the other theme has a color
-    const onlyLight = { v: 1, c: 'client', bgl: '#123456' };
-    expect(background(sessionUrl(onlyLight, '&th=dark'), false)).toBe('#1C1C1C');
-    expect(background(sessionUrl(onlyLight, '&th=light'), true)).toBe('#123456');
-    // a legacy link has its own pair
-    expect(background(legacyUrl(), false)).toBe('#0E0D0D');
-    expect(background(legacyUrl({ th: 'light' }), true)).toBe('#FBFBFB');
-  });
-});
-
 describe('getThemeColor', () => {
-  test('the fallback color per theme', () => {
+  test('one color per theme, for every Link version', () => {
     expect(getThemeColor(true)).toBe('#1C1C1C');
     expect(getThemeColor(false)).toBe('#F9F9F9');
-    expect(getThemeColor(true, LEGACY_LINK_COLORS)).toBe('#0E0D0D');
-    expect(getThemeColor(false, LEGACY_LINK_COLORS)).toBe('#FBFBFB');
-  });
-});
-
-describe('isDarkColor', () => {
-  test('tells dark from light, including the fallback colors', () => {
-    expect(isDarkColor('#000000')).toBe(true);
-    expect(isDarkColor('#445566')).toBe(true);
-    expect(isDarkColor('#FFFFFF')).toBe(false);
-    expect(isDarkColor('#DDEEFF')).toBe(false);
-    // Saturated colors that look bright: pick the side with the better contrast
-    expect(isDarkColor('#00CC00')).toBe(false);
-    expect(isDarkColor('#808080')).toBe(false);
-    expect(isDarkColor('#0000FF')).toBe(true);
-    expect(isDarkColor('#CC0000')).toBe(true);
-    for (const colors of [LINK_COLORS, LEGACY_LINK_COLORS]) {
-      expect(isDarkColor(colors.dark)).toBe(true);
-      expect(isDarkColor(colors.light)).toBe(false);
-    }
   });
 });

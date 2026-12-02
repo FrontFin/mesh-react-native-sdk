@@ -4,11 +4,10 @@ import { resolveLinkAppearance } from './theme';
 import { setURLParams } from './urlHelpers';
 import { LinkSettings } from '../types';
 
-/** The URL to open, whether it opens dark, and the color around it. */
+/** The URL to open and whether it opens dark. */
 export type LinkUrl = {
   url: string;
   isDarkTheme: boolean;
-  backgroundColor: string;
 };
 
 const APP_THEMES = new Set(['light', 'dark', 'system']);
@@ -40,7 +39,7 @@ export const buildPageUrl = (
 /**
  * Builds the Link URL like the other mobile SDKs (see buildPageUrl). On a legacy link, when the
  * device decides, the resolved theme is also written, so Link and the bars read the device the
- * same way. Also returns the theme and color Link opens with; see resolveLinkAppearance.
+ * same way. Also returns the theme Link opens with; see resolveLinkAppearance.
  */
 export const buildLinkUrl = (
   linkUrl: string,
@@ -48,12 +47,9 @@ export const buildLinkUrl = (
   systemIsDark: boolean
 ): LinkUrl => {
   const url = buildPageUrl(linkUrl, settings);
-  const { themeToWrite, ...appearance } = resolveLinkAppearance(
-    url,
-    systemIsDark
-  );
+  const { isDarkTheme, themeToWrite } = resolveLinkAppearance(url, systemIsDark);
   return {
     url: themeToWrite ? setURLParams(url, { th: themeToWrite }) : url,
-    ...appearance,
+    isDarkTheme,
   };
 };

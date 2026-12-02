@@ -6,12 +6,11 @@ import { useSDKStyles } from './SDKContainer.styled';
 type Props = {
   children: ReactNode
   isDarkTheme: boolean
-  backgroundColor?: string
 }
 
-export const SDKContainer = ({ children, isDarkTheme, backgroundColor: color }: Props) => {
-  const { statusBarStyle } = useSDKStyles(isDarkTheme, color);
-  const backgroundColor = statusBarStyle.backgroundColor;
+export const SDKContainer = ({ children, isDarkTheme }: Props) => {
+  const { statusBarStyle } = useSDKStyles(isDarkTheme);
+  const { backgroundColor } = statusBarStyle;
 
   return (
     <View style={{ flex: 1 }} testID={'link-connect-component'}>

@@ -80,7 +80,6 @@ const useSDKCallbacks = (props: LinkConnectTokenConfiguration) => {
 
   const linkUrl = link?.url ?? null;
   const darkTheme = link?.isDarkTheme;
-  const backgroundColor = link?.backgroundColor;
 
   // istanbul ignore next
   const showCloseAlert = () =>
@@ -192,7 +191,6 @@ const useSDKCallbacks = (props: LinkConnectTokenConfiguration) => {
     showWebView,
     showNativeNavbar,
     darkTheme,
-    backgroundColor,
     isOAuthInProgress, // MutableRefObject<boolean> — read .current in callbacks
     handleMessage,
     handleNavState,

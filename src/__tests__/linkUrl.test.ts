@@ -32,12 +32,10 @@ describe('buildLinkUrl', () => {
     expect(buildLinkUrl(`${MFS_URL}&th=dark`, undefined, false)).toEqual({
       url: `${MFS_URL}&th=dark&platform=reactNative`,
       isDarkTheme: true,
-      backgroundColor: '#1C1C1C',
     });
     expect(buildLinkUrl(LEGACY_URL, {}, true)).toEqual({
       url: `${LEGACY_URL}&platform=reactNative`,
       isDarkTheme: false,
-      backgroundColor: '#FBFBFB',
     });
   });
 
@@ -92,12 +90,6 @@ describe('buildLinkUrl', () => {
   test('a theme the SDK does not know is not sent', () => {
     const { url } = buildLinkUrl(MFS_URL, { theme: 'blue' as LinkSettings['theme'] }, false);
     expect(url).toBe(`${MFS_URL}&platform=reactNative`);
-  });
-
-  test("returns the page's own color from the token", () => {
-    const url = sessionBase({ v: 1, c: 'client', bgl: '#112233', bgd: '#445566' });
-    expect(buildLinkUrl(url, { theme: 'dark' }, false).backgroundColor).toBe('#445566');
-    expect(buildLinkUrl(url, { theme: 'light' }, true).backgroundColor).toBe('#112233');
   });
 
   test('system language is sent as the full device tag', () => {

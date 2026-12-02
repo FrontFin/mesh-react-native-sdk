@@ -35,11 +35,11 @@ describe('SDKViewContainer', () => {
     expect(getByTestId('child-element')).toBeTruthy();
   });
 
-  test("uses the page's own color when given, otherwise the fallback for the theme", () => {
-    const given = render(<SDKViewContainer isDarkTheme backgroundColor="#445566">x</SDKViewContainer>);
-    expect(given.getByTestId('link-connect-view-component').props.style.backgroundColor).toBe('#445566');
+  test('uses the color of the theme', () => {
+    const dark = render(<SDKViewContainer isDarkTheme>x</SDKViewContainer>);
+    expect(dark.getByTestId('link-connect-view-component').props.style.backgroundColor).toBe('#1C1C1C');
 
-    const fallback = render(<SDKViewContainer isDarkTheme>x</SDKViewContainer>);
-    expect(fallback.getByTestId('link-connect-view-component').props.style.backgroundColor).toBe('#1C1C1C');
+    const light = render(<SDKViewContainer isDarkTheme={false}>x</SDKViewContainer>);
+    expect(light.getByTestId('link-connect-view-component').props.style.backgroundColor).toBe('#F9F9F9');
   });
 });

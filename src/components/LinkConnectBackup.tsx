@@ -21,7 +21,6 @@ import {
   BACKUP_CONFIG_MESSAGE_TYPE,
   BACKUP_JIT_RESPONSE_MESSAGE_TYPE,
   DEFAULT_BACKUP_WIDGET_ORIGIN,
-  LEGACY_LINK_COLORS,
 } from '../constant';
 import { getThemeColor } from '../utils/theme';
 
@@ -72,7 +71,7 @@ const LoadingComponentWebview = ({ darkTheme }: { darkTheme: boolean }) => {
         left: 0,
         right: 0,
         bottom: 0,
-        backgroundColor: getThemeColor(darkTheme, LEGACY_LINK_COLORS),
+        backgroundColor: getThemeColor(darkTheme),
       }}
     />
   );
@@ -419,11 +418,10 @@ export const LinkConnectBackup = (props: LinkConnectBackupConfiguration) => {
     return null;
   }
 
-  // The backup widget has its own page colors: the wrapper and the WebView use the same pair.
-  const backgroundColor = getThemeColor(isDark, LEGACY_LINK_COLORS);
+  const backgroundColor = getThemeColor(isDark);
 
   return (
-    <SDKWrapperComponent isDarkTheme={isDark} backgroundColor={backgroundColor}>
+    <SDKWrapperComponent isDarkTheme={isDark}>
       {/* Deposit-only: the widget owns its own in-funnel navigation, so there is
           no native NavBar. The native close (✕) below is the exit affordance
           until the widget is ready and the loading overlay has cleared (the

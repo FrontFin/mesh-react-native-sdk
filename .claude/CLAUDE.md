@@ -29,7 +29,7 @@ mesh-react-native-sdk/
 │   ├── utils/
 │   │   ├── base64.ts           # Base64 encode/decode utilities
 │   │   ├── isUrl.ts            # URL detection
-│   │   ├── linkUrl.ts          # buildLinkUrl: Link URL, its theme and color from LinkSettings
+│   │   ├── linkUrl.ts          # buildLinkUrl: Link URL and its theme from LinkSettings
 │   │   ├── sdkConfig.ts        # SDK platform + version
 │   │   ├── styleHelpers.ts     # Style utilities
 │   │   ├── theme.ts            # Theme resolution (light/dark/system)

@@ -6,11 +6,10 @@ type NavBarProps = {
   goBack: () => void;
   showCloseAlert: () => void;
   isDarkTheme: boolean
-  backgroundColor?: string
 }
 
-export const NavBar = ({goBack, showCloseAlert, isDarkTheme, backgroundColor}: NavBarProps) => {
-  const {navBarStyles: styles, isDarkBackground} = useSDKStyles(isDarkTheme || false, backgroundColor);
+export const NavBar = ({goBack, showCloseAlert, isDarkTheme}: NavBarProps) => {
+  const {navBarStyles: styles} = useSDKStyles(isDarkTheme);
 
   return (
     <View testID={'native-navbar'} style={styles.navBarContainer}>
@@ -18,7 +17,7 @@ export const NavBar = ({goBack, showCloseAlert, isDarkTheme, backgroundColor}: N
         testID={'nav-back-button'}
         onPress={goBack} style={styles.navBarImgContainer}>
         <Image
-          source={isDarkBackground 
+          source={isDarkTheme 
             ? require('../assets/chevron-left-dark.png') 
             : require('../assets/chevron-left-light.png')}
           style={styles.navBarImgButton}
@@ -31,7 +30,7 @@ export const NavBar = ({goBack, showCloseAlert, isDarkTheme, backgroundColor}: N
         testID={'close-button'}
       >
         <Image
-          source={isDarkBackground 
+          source={isDarkTheme 
             ? require('../assets/cross-1-small-dark.png') 
             : require('../assets/cross-1-small-light.png')}
           style={styles.navBarImgButton}

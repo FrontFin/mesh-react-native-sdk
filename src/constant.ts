@@ -1,12 +1,6 @@
-export const DARK_THEME_COLOR_BOTTOM = '#0E0D0D';
-export const LIGHT_THEME_COLOR_BOTTOM = '#FBFBFB';
-// Behind Link when the token has no valid page color of its own (see resolveLinkAppearance).
-// Each pair matches the page background of that Link version.
+// The color of the status bar, nav bar and background around Link, one per theme, for every Link
+// version.
 export const LINK_COLORS = { dark: '#1C1C1C', light: '#F9F9F9' } as const;
-export const LEGACY_LINK_COLORS = {
-  dark: DARK_THEME_COLOR_BOTTOM,
-  light: LIGHT_THEME_COLOR_BOTTOM,
-} as const;
 
 /**
  * Default origin for the standalone backup deposit widget (OR-449). This is the

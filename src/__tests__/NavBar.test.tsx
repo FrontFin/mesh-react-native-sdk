@@ -47,23 +47,16 @@ describe('NavBar', () => {
     expect(showCloseAlertMock).toHaveBeenCalledTimes(1);
   });
 
-  test("uses the page's own color when given", () => {
-    const { getByTestId } = render(
-      <NavBar goBack={jest.fn()} showCloseAlert={jest.fn()} isDarkTheme backgroundColor="#445566" />
-    );
-    expect(getByTestId('native-navbar').props.style.backgroundColor).toBe('#445566');
-  });
-
-  test('picks the icons from the page color, not the theme', () => {
+  test('picks the color and the icons from the theme', () => {
     const cases = [
-      { isDarkTheme: true, color: '#FFFFFF', icons: 'light' },
-      { isDarkTheme: false, color: '#000000', icons: 'dark' },
-      { isDarkTheme: true, color: '#445566', icons: 'dark' },
+      { isDarkTheme: true, color: '#1C1C1C', icons: 'dark' },
+      { isDarkTheme: false, color: '#F9F9F9', icons: 'light' },
     ];
     for (const { isDarkTheme, color, icons } of cases) {
-      const { UNSAFE_getAllByType, unmount } = render(
-        <NavBar goBack={jest.fn()} showCloseAlert={jest.fn()} isDarkTheme={isDarkTheme} backgroundColor={color} />
+      const { getByTestId, UNSAFE_getAllByType, unmount } = render(
+        <NavBar goBack={jest.fn()} showCloseAlert={jest.fn()} isDarkTheme={isDarkTheme} />
       );
+      expect(getByTestId('native-navbar').props.style.backgroundColor).toBe(color);
       const uris = UNSAFE_getAllByType(Image).map((image) => image.props.source.testUri);
       expect(uris).toEqual([
         `../../../src/assets/chevron-left-${icons}.png`,

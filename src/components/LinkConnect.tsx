@@ -17,6 +17,7 @@ import { useWebViewRecovery } from '../hooks/useWebViewRecovery';
 import { useAndroidBackHandler } from '../hooks/useAndroidBackHandler';
 import { sdkSpecs } from '../utils/sdkConfig';
 import { isAppLaunchScheme, isExternallyOpenedOrigin } from '../utils';
+import { getThemeColor } from '../utils/theme';
 import {
   WHITELISTED_ORIGINS,
 } from '../constant';
@@ -90,7 +91,6 @@ const LinkConnectPrimary = (props: LinkConnectTokenConfiguration) => {
     showWebView,
     linkUrl,
     darkTheme,
-    backgroundColor,
     isOAuthInProgress,
     handleMessage,
     handleNavState,
@@ -141,9 +141,11 @@ const LinkConnectPrimary = (props: LinkConnectTokenConfiguration) => {
 
   const [initialLoading, setInitialLoading] = useState(true);
 
-  if (darkTheme === undefined || backgroundColor === undefined) {
+  if (darkTheme === undefined) {
     return null;
   }
+
+  const backgroundColor = getThemeColor(darkTheme);
 
   // by default disableDomainWhiteList is false
   const { disableDomainWhiteList = false } = props;
@@ -152,13 +154,12 @@ const LinkConnectPrimary = (props: LinkConnectTokenConfiguration) => {
     : { originWhitelist: WHITELISTED_ORIGINS };
 
   return (
-    <SDKWrapperComponent isDarkTheme={darkTheme} backgroundColor={backgroundColor}>
+    <SDKWrapperComponent isDarkTheme={darkTheme}>
       {showNativeNavbar && (
         <NavBar
           goBack={goBack}
           showCloseAlert={showCloseAlert}
           isDarkTheme={darkTheme}
-          backgroundColor={backgroundColor}
         />
       )}
       {initialLoading && <LoadingComponentWebview backgroundColor={backgroundColor} />}
