@@ -38,7 +38,7 @@ const pairKey = (pair: string) => {
   return decodeQueryComponent(separator === -1 ? pair : pair.slice(0, separator));
 };
 
-// First value of `param`, like URLSearchParams.get (urlSearchParams skips repeated keys).
+// First value of `param`, like URLSearchParams.get.
 export const getFirstURLParam = (url: string, param: string) => {
   const pair = queryPairs(url).find((p) => pairKey(p) === param);
   if (pair === undefined) return undefined;
