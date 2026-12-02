@@ -38,6 +38,13 @@ const toFixedTheme = (value: unknown): Theme | undefined =>
 /** Marks a choice that is left to the device. */
 const DEVICE = 'device';
 
+/** link-v2's reading of its theme value: dark, the device for system, light for anything else. */
+const toLegacyChoice = (value: unknown): Theme | typeof DEVICE => {
+  if (!value) return DEFAULT_THEME;
+  if (value === 'dark') return 'dark';
+  return value === 'system' ? DEVICE : 'light';
+};
+
 /** The color around Link for the theme. */
 export const getThemeColor = (isDarkTheme: boolean) =>
   isDarkTheme ? LINK_COLORS.dark : LINK_COLORS.light;
@@ -46,16 +53,17 @@ export const getThemeColor = (isDarkTheme: boolean) =>
  * The theme Link opens in, read from the URL the way the page reads it, so the status bar, nav bar
  * and background are dark when Link is dark and light when Link is light.
  *
- * Theme, first one set wins:
+ * A link with a session token (MFS), first one set wins:
  * 1. `th=light` or `th=dark` in the URL (the app's choice, or the one the token came with)
- * 2. the theme in the session token, for a link that has one
- * 3. `th=system` in the URL means the device on any link
- * 4. `link_style.th` (legacy links only), `system` meaning the device
- * 5. the device for a link with a session token, otherwise the default (dark, like link-v2)
+ * 2. the theme in the session token
+ * 3. the device (`th=system` and anything else)
  *
- * `themeToWrite` is set for a legacy link whose theme comes from the device. The WebView can read
- * the device differently from the app (a host app with a dark-only Android theme), so the caller
- * writes this resolved theme into the URL and Link follows the same reading as the bars.
+ * A legacy link (link-v2) reads `th`, or `link_style.th` when `th` is empty: `dark` is dark,
+ * `system` is the device, anything else is light. With neither set it opens dark.
+ *
+ * `themeToWrite` is set whenever the theme comes from the device. The WebView can read the device
+ * differently from the app (a host app with a dark-only Android theme), so the caller writes this
+ * resolved theme into the URL and Link follows the same reading as the bars.
  */
 export const resolveLinkAppearance = (
   url: string,
@@ -69,17 +77,13 @@ export const resolveLinkAppearance = (
         | undefined);
   const urlTheme = getFirstURLParam(url, 'th');
 
-  const choice: Theme | typeof DEVICE =
-    toFixedTheme(urlTheme) ??
-    toSessionTheme(sessionToken?.th) ??
-    (urlTheme === 'system' ? DEVICE : undefined) ??
-    toFixedTheme(linkStyle?.th) ??
-    (linkStyle?.th === 'system' ? DEVICE : undefined) ??
-    (sessionToken ? DEVICE : DEFAULT_THEME);
+  const choice: Theme | typeof DEVICE = sessionToken
+    ? toFixedTheme(urlTheme) ?? toSessionTheme(sessionToken.th) ?? DEVICE
+    : toLegacyChoice(urlTheme || linkStyle?.th);
   const deviceTheme: Theme = systemIsDark ? 'dark' : 'light';
   const theme = choice === DEVICE ? deviceTheme : choice;
   return {
     isDarkTheme: theme === 'dark',
-    ...(choice === DEVICE && !sessionToken ? { themeToWrite: theme } : {}),
+    ...(choice === DEVICE ? { themeToWrite: theme } : {}),
   };
 };

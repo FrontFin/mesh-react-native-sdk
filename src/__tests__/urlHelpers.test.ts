@@ -1,28 +1,4 @@
-import { addURLParam, getFirstURLParam, setURLParams, urlSearchParams } from '../utils';
-
-describe('urlSearchParams function', () => {
-  test('should parse query parameters for URLs', () => {
-    const urls: Record<string, Record<string, string>> = {
-      'https://example.com': {},
-      'https://example.com?foo=bar&baz=qux': { baz: 'qux', foo: 'bar' },
-      'https://example.com?foo=bar#anchor=ignored': { foo: 'bar' },
-      'https://example.com?search=query&sort': { search: 'query' },
-      'https://example.com?test%20encoded=value': { 'test encoded': 'value' },
-      'https://example.com/path?name=John&age=30': { age: '30', name: 'John' },
-      'https://example.com?a=1+2&b=x=y': { a: '1 2', b: 'x=y' },
-      'https://example.com?a=1&a=2&b=3': { b: '3' },
-      'https://example.com?a&a=1': {},
-      'https://example.com??a=1': { a: '1' },
-      'https://example.com#hash?a=1': {},
-      'https://example.com?bad=%E0%A4%A': { bad: '%E0%A4%A' },
-      'https://example.com?constructor=1': { constructor: '1' },
-    };
-
-    Object.entries(urls).forEach(([url, params]) => {
-      expect(urlSearchParams(url)).toEqual(params);
-    });
-  });
-});
+import { addURLParam, getFirstURLParam, setURLParams } from '../utils';
 
 describe('addURLParam function', () => {
   test('should handle empty param', () => {
@@ -67,6 +43,12 @@ describe('fragment-safe query helpers', () => {
     expect(setURLParams('https://a.com/#f?th=dark', { th: 'light' })).toBe('https://a.com/?th=light#f?th=dark');
     expect(setURLParams('https://a.com/path', { th: 'light' })).toBe('https://a.com/path?th=light');
     expect(setURLParams('https://a.com/?a=1&&b=2', { c: '3' })).toBe('https://a.com/?a=1&&b=2&c=3');
+  });
+
+  test('setURLParams adds no stray ? or empty part', () => {
+    expect(setURLParams('https://a.com/?', { c: '3' })).toBe('https://a.com/?c=3');
+    expect(setURLParams('https://a.com/path', {})).toBe('https://a.com/path');
+    expect(setURLParams('https://a.com/?th=dark#f', { th: 'light' })).toBe('https://a.com/?th=light#f');
   });
 
   test('setURLParams encodes values and ignores inherited keys', () => {

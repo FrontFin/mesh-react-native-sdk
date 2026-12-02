@@ -86,9 +86,15 @@ describe('resolveLinkAppearance: theme of a legacy link', () => {
   test('then link_style.th, with system read from the device', () => {
     expect(isDark(legacyUrl({ th: 'light' }), true)).toBe(false);
     expect(isDark(legacyUrl({ th: 'dark' }), false)).toBe(true);
-    expect(isDark(legacyUrl({ th: 'light' }, '&th=blue'), true)).toBe(false);
+    expect(isDark(legacyUrl({ th: 'dark' }, '&th='), false)).toBe(true);
     expect(isDark(legacyUrl({ th: 'system' }), false)).toBe(false);
     expect(isDark(legacyUrl({ th: 'system' }), true)).toBe(true);
+  });
+
+  test('any other th or link_style.th is light, like link-v2, and link_style is not read after th', () => {
+    expect(isDark(legacyUrl(undefined, '&th=blue'), true)).toBe(false);
+    expect(isDark(legacyUrl({ th: 'dark' }, '&th=blue'), true)).toBe(false);
+    expect(isDark(legacyUrl({ th: 'blue' }), true)).toBe(false);
   });
 
   test('link_style survives a stripped padding and a + read as a space', () => {

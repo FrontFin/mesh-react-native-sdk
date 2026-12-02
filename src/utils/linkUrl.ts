@@ -14,11 +14,9 @@ const APP_THEMES = new Set(['light', 'dark', 'system']);
 
 /**
  * The token URL with the params the app set (`th`, `lng`, `fiatCur`, plus `platform`) replacing any
- * already in it; the rest of the URL stays byte for byte. `system` is sent as `system`, so Link
- * decides. It does not depend on the device, so it identifies one Link page: when it is the same,
- * the WebView does not reload.
+ * already in it; the rest of the URL stays byte for byte. `system` is sent as `system` here.
  */
-export const buildPageUrl = (
+const buildPageUrl = (
   linkUrl: string,
   settings: LinkSettings | undefined
 ): string => {
@@ -37,8 +35,8 @@ export const buildPageUrl = (
 };
 
 /**
- * Builds the Link URL like the other mobile SDKs (see buildPageUrl). On a legacy link, when the
- * device decides, the resolved theme is also written, so Link and the bars read the device the
+ * Builds the Link URL like the other mobile SDKs (see buildPageUrl). When the device decides the
+ * theme, the resolved `light` or `dark` is written instead, so Link and the bars read the device the
  * same way. Also returns the theme Link opens with; see resolveLinkAppearance.
  */
 export const buildLinkUrl = (

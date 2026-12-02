@@ -7,45 +7,6 @@ const decodeQueryComponent = (value: string) => {
   }
 };
 
-// Hand-rolled instead of URLSearchParams, which older React Native versions don't fully implement.
-// Mirrors query-string: keys without a value or that appear more than once are skipped.
-export const urlSearchParams = (url?: string) => {
-  if (!url) return {};
-
-  const withoutHash = url.split('#')[0] ?? '';
-  const queryStart = withoutHash.indexOf('?');
-  if (queryStart === -1) return {};
-
-  const query = withoutHash
-    .slice(queryStart + 1)
-    .trim()
-    .replace(/^\?/, '');
-
-  const occurrences = new Map<string, (string | null)[]>();
-  for (const pair of query.split('&')) {
-    if (!pair) continue;
-    const separator = pair.indexOf('=');
-    const key = decodeQueryComponent(
-      separator === -1 ? pair : pair.slice(0, separator)
-    );
-    const value =
-      separator === -1 ? null : decodeQueryComponent(pair.slice(separator + 1));
-    const values = occurrences.get(key);
-    if (values) values.push(value);
-    else occurrences.set(key, [value]);
-  }
-
-  const params: Record<string, string> = Object.create(null);
-  occurrences.forEach((values, key) => {
-    const [value] = values;
-    if (values.length === 1 && value !== null && value !== undefined) {
-      params[key] = value;
-    }
-  });
-
-  return params;
-};
-
 const splitFragment = (url: string) => {
   const hash = url.indexOf('#');
   return hash === -1
@@ -64,12 +25,12 @@ export const addURLParam = (url: string, param: string, value: string) => {
   return `${beforeFragment}${separator}${pair}${fragment}`;
 };
 
+// The raw `key=value` parts of the query; a bare `?` has none.
 const queryPairs = (url: string) => {
   const { beforeFragment } = splitFragment(url);
   const queryStart = beforeFragment.indexOf('?');
-  return queryStart === -1
-    ? []
-    : beforeFragment.slice(queryStart + 1).split('&');
+  const query = queryStart === -1 ? '' : beforeFragment.slice(queryStart + 1);
+  return query ? query.split('&') : [];
 };
 
 const pairKey = (pair: string) => {
@@ -98,5 +59,6 @@ export const setURLParams = (url: string, params: Record<string, string>) => {
   const added = Object.entries(params).map(
     ([key, value]) => `${key}=${encodeURIComponent(value)}`
   );
-  return `${base}?${[...kept, ...added].join('&')}${fragment}`;
+  const pairs = [...kept, ...added];
+  return `${base}${pairs.length ? `?${pairs.join('&')}` : ''}${fragment}`;
 };

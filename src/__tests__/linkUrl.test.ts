@@ -39,7 +39,7 @@ describe('buildLinkUrl', () => {
     });
   });
 
-  test('system is sent as system, and the native theme follows the token, then the device', () => {
+  test('system follows the token theme first, then the device, written as light or dark', () => {
     for (const systemIsDark of [true, false]) {
       const { url, isDarkTheme } = buildLinkUrl(MFS_URL, { theme: 'system' }, systemIsDark);
       expect(url).toContain('&th=system&');
@@ -47,16 +47,17 @@ describe('buildLinkUrl', () => {
       expect(isDarkTheme).toBe(false);
 
       const noTokenTheme = sessionBase({ v: 1, c: 'client' });
-      expect(buildLinkUrl(noTokenTheme, { theme: 'system' }, systemIsDark).isDarkTheme).toBe(
-        systemIsDark
-      );
+      expect(buildLinkUrl(noTokenTheme, { theme: 'system' }, systemIsDark)).toMatchObject({
+        url: expect.stringMatching(new RegExp(`[?&]th=${systemIsDark ? 'dark' : 'light'}(&|$)`)),
+        isDarkTheme: systemIsDark,
+      });
       expect(buildLinkUrl(LEGACY_URL, { theme: 'system' }, systemIsDark).isDarkTheme).toBe(
         systemIsDark
       );
     }
   });
 
-  test('on a legacy link, a theme the device decides is written as light or dark', () => {
+  test('a theme the device decides is written as light or dark', () => {
     const systemStyle = `https://link.meshconnect.com/?link_style=${encodeURIComponent(
       Buffer.from('{"th":"system"}').toString('base64')
     )}`;
@@ -65,6 +66,7 @@ describe('buildLinkUrl', () => {
       [LEGACY_URL, { theme: 'system' as const }],
       [systemStyle, undefined],
       [`${LEGACY_URL}&th=system`, undefined],
+      [sessionBase({ v: 1, c: 'client' }), undefined],
     ] as const) {
       expect(buildLinkUrl(link, settings, true)).toMatchObject({ isDarkTheme: true });
       expect(buildLinkUrl(link, settings, true).url).toMatch(/[?&]th=dark(&|$)/);
@@ -72,12 +74,12 @@ describe('buildLinkUrl', () => {
     }
   });
 
-  test('on a legacy link, a theme the device does not decide is not written', () => {
+  test('a theme the device does not decide is not written', () => {
     expect(buildLinkUrl(LEGACY_URL, undefined, true).url).not.toContain('th=');
     expect(buildLinkUrl('https://link.meshconnect.com/', undefined, false).url).not.toContain('th=');
   });
 
-  test('on a link with a session token, system stays system', () => {
+  test('on a link with a fixed token theme, system stays system', () => {
     expect(buildLinkUrl(MFS_URL, { theme: 'system' }, true).url).toContain('&th=system&');
     expect(buildLinkUrl(MFS_URL, undefined, true).url).not.toContain('th=');
   });
