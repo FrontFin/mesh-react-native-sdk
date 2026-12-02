@@ -3,7 +3,6 @@ import { Alert, Appearance } from 'react-native';
 import { useSDKCallbacks } from '../hooks/useSDKCallbacks';
 import { WebViewMessageEvent } from 'react-native-webview';
 import { WebViewNativeEvent } from 'react-native-webview/lib/WebViewTypes';
-import { LinkSettings } from '../types';
 
 /** Base64 of `https://link.meshconnect.com` — `decode64(linkToken)` yields that URL. */
 const TOKEN_BASE_ONLY = 'aHR0cHM6Ly9saW5rLm1lc2hjb25uZWN0LmNvbQ==';
@@ -456,52 +455,7 @@ describe('useSDKCallbacks – MFS theme', () => {
     }
   });
 
-  test('a currency that only changes by whitespace keeps the URL and colors after a device switch', () => {
-    const scheme = jest.spyOn(Appearance, 'getColorScheme').mockReturnValue('light');
-    const { result, rerender } = renderHook(
-      (currency: string) =>
-        useSDKCallbacks({
-          linkToken: mfsToken,
-          settings: { theme: 'system', displayFiatCurrency: currency },
-        }),
-      { initialProps: ' USD ' }
-    );
-    const { linkUrl, darkTheme } = result.current;
-
-    scheme.mockReturnValue('dark');
-    rerender('USD');
-
-    expect(result.current.linkUrl).toBe(linkUrl);
-    expect(result.current.darkTheme).toBe(darkTheme);
-  });
-
-  test('a setting that already matches the token keeps the URL and colors after a device switch', () => {
-    const scheme = jest.spyOn(Appearance, 'getColorScheme').mockReturnValue('light');
-    const bare = mfsUrl.replace('&th=dark', '');
-    // Each token already ends with the param the app then sets, in the order the SDK writes them.
-    const cases = [
-      { url: `${bare}&th=system&platform=reactNative`, override: { theme: 'system' as const } },
-      { url: `${bare}&fiatCur=USD&platform=reactNative`, override: { displayFiatCurrency: 'USD' } },
-    ];
-    for (const { url, override } of cases) {
-      scheme.mockReturnValue('light');
-      const linkToken = Buffer.from(url).toString('base64');
-      const { result, rerender } = renderHook(
-        (settings?: LinkSettings) => useSDKCallbacks({ linkToken, settings }),
-        { initialProps: undefined as LinkSettings | undefined }
-      );
-      const { linkUrl, darkTheme } = result.current;
-      expect(darkTheme).toBe(false);
-
-      scheme.mockReturnValue('dark');
-      rerender(override);
-
-      expect(result.current.linkUrl).toBe(linkUrl);
-      expect(result.current.darkTheme).toBe(false);
-    }
-  });
-
-  test('a settings change that reloads Link re-reads the device theme', () => {
+  test('a settings change after mount does not reload Link', () => {
     mockedResolveLanguage.mockImplementation((language?: string) => language);
     const scheme = jest.spyOn(Appearance, 'getColorScheme').mockReturnValue('light');
     const noThemeToken = Buffer.from(mfsUrl.replace('&th=dark', '')).toString('base64');
@@ -510,13 +464,58 @@ describe('useSDKCallbacks – MFS theme', () => {
         useSDKCallbacks({ linkToken: noThemeToken, settings: { theme: 'system', language: p.language } }),
       { initialProps: { language: 'en' } }
     );
-    expect(result.current.darkTheme).toBe(false);
+    const firstUrl = result.current.linkUrl;
+    expect(firstUrl).toContain('lng=en');
 
     scheme.mockReturnValue('dark');
     rerender({ language: 'de' });
 
+    // Reloading here would replay a spent link token and show "Session expired".
+    expect(result.current.linkUrl).toBe(firstUrl);
+    expect(result.current.darkTheme).toBe(false);
+  });
+
+  test('a new link token takes the settings passed with it', () => {
+    mockedResolveLanguage.mockImplementation((language?: string) => language);
+    const noThemeUrl = mfsUrl.replace('&th=dark', '');
+    const { result, rerender } = renderHook(
+      (p: { linkToken: string; language: string }) =>
+        useSDKCallbacks({
+          linkToken: p.linkToken,
+          settings: { language: p.language },
+        }),
+      {
+        initialProps: {
+          linkToken: Buffer.from(noThemeUrl).toString('base64'),
+          language: 'en',
+        },
+      }
+    );
+    expect(result.current.linkUrl).toContain('lng=en');
+
+    rerender({
+      linkToken: Buffer.from(`${noThemeUrl}&next=1`).toString('base64'),
+      language: 'de',
+    });
+
     expect(result.current.linkUrl).toContain('lng=de');
-    expect(result.current.darkTheme).toBe(true);
+  });
+
+  test('a new onExit identity does not re-run the boot effect', () => {
+    const scheme = jest.spyOn(Appearance, 'getColorScheme').mockReturnValue('light');
+    const { rerender } = renderHook(
+      (p: { onExit: () => void }) =>
+        useSDKCallbacks({ linkToken: TOKEN_BASE_ONLY, onExit: p.onExit }),
+      { initialProps: { onExit: jest.fn() } }
+    );
+    expect(scheme).toHaveBeenCalledTimes(1);
+
+    rerender({ onExit: jest.fn() });
+
+    // A guard, not a regression test: before the dependency was dropped the
+    // effect did re-run here, but the run was redundant and changed nothing the
+    // user could see. It stays so a later change cannot make that rerun matter.
+    expect(scheme).toHaveBeenCalledTimes(1);
   });
 
   test('a language setting that resolves to the same tag keeps the theme', () => {

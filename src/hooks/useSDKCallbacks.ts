@@ -7,7 +7,6 @@ import {
   decode64,
   isValidUrl,
   buildLinkUrl,
-  buildPageUrl,
   LinkUrl,
 } from '../utils';
 import {
@@ -24,36 +23,38 @@ const useSDKCallbacks = (props: LinkConnectTokenConfiguration) => {
   const [link, setLink] = useState<LinkUrl | null>(null);
   const [showWebView, setShowWebView] = useState(false);
   const [showNativeNavbar, setShowNativeNavbar] = useState(false);
-  // Read once per Link page, like the page itself: Link doesn't follow a device switch
-  // mid-session. Re-read only when the URL inputs change (the WebView remounts then
-  // anyway), so a rerun from a new onExit can't change the URL or the native colors.
-  const appearanceSnapshot = useRef<{ pageKey: string; isDark: boolean }>();
   const isOAuthInProgress = useRef(false);
+  // The settings that built the current page. A link token's code works once, so
+  // rebuilding the web view for a later settings change would only replay a spent
+  // code and land the user on "Session expired". Settings are therefore boot
+  // parameters: read when the token mounts, and again only for a new token.
+  const bootSettings = useRef<{
+    token: string;
+    settings: LinkConnectTokenConfiguration['settings'];
+  }>();
 
   useEffect(() => {
     try {
       if (props.linkToken) {
+        if (bootSettings.current?.token !== props.linkToken) {
+          bootSettings.current = {
+            token: props.linkToken,
+            settings: props.settings,
+          };
+        }
         const decodedUrl = decode64(props.linkToken);
 
         if (!isValidUrl(decodedUrl)) {
           throw new Error('Invalid link token provided');
         }
 
-        // The page URL, not the raw settings: settings that leave the URL as is keep the page.
-        const pageKey = buildPageUrl(decodedUrl, props.settings);
-        if (appearanceSnapshot.current?.pageKey !== pageKey) {
-          appearanceSnapshot.current = {
-            pageKey,
-            isDark: Appearance.getColorScheme() === 'dark',
-          };
-        }
-
-        // Save the URL and its theme to state to load in the WebView
+        // The device is read once per Link page, like the page itself: Link doesn't follow a
+        // device switch mid-session.
         setLink(
           buildLinkUrl(
             decodedUrl,
-            props.settings,
-            appearanceSnapshot.current.isDark
+            bootSettings.current.settings,
+            Appearance.getColorScheme() === 'dark'
           )
         );
         setShowWebView(true);
@@ -70,13 +71,10 @@ const useSDKCallbacks = (props: LinkConnectTokenConfiguration) => {
       setShowWebView(false);
       isOAuthInProgress.current = false;
     };
-  }, [
-    props.linkToken,
-    props.onExit,
-    props.settings?.language,
-    props.settings?.theme,
-    props.settings?.displayFiatCurrency,
-  ]);
+    // Only the token, deliberately. `onExit` used to be here, so a host passing a
+    // new function identity on every render tore the web view down and replayed a
+    // spent code. The settings used to be here too; see `bootSettings` above.
+  }, [props.linkToken]);
 
   const linkUrl = link?.url ?? null;
   const darkTheme = link?.isDarkTheme;

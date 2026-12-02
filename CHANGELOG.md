@@ -3,6 +3,20 @@
 All notable changes to the Mesh Connect React Native SDK are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## 2.6.0
+
+### Fixed
+
+- `LinkConnect` no longer reloads Link when `onExit` changes identity. A handler written inline (`onExit={() => ...}`) is a new function on every render of your screen, and each one tore the web view down and loaded Link again with the same link token. A link token works once, so the second load showed "Session expired".
+- `settings` (`theme`, `language`, `displayFiatCurrency`) are now read when the link token mounts and are not re-read afterwards. Changing them mid-session used to rebuild the web view and replay the spent token, which showed the same "Session expired". Pass the settings you want before you mount `LinkConnect`, and pass a new link token to start a session with different ones.
+
+### Changed
+
+- `onExit` is now typed `(err?: string | LinkExitPayload) => void`. Link already sent the whole exit payload at runtime while the type said `string`, so a host could not read the reason without a cast. Read it with `typeof err === 'object' ? err?.errorMessage : err`. New exports: `LinkExitPayload`, `LinkExitHandler` and `SESSION_RESTART_REQUIRED`.
+- `SESSION_RESTART_REQUIRED` is the `errorMessage` Link sends when it refuses a link token this device already used, which happens when the OS rebuilds your screen while the user is in another app. Create a new link token and open Link again.
+
+If your handler annotates its parameter (`onExit={(err: string) => ...}`), TypeScript will now reject it. Drop the annotation or widen it to `string | LinkExitPayload`.
+
 ## 2.5.8
 
 ### Fixed
