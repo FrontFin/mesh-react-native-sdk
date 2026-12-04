@@ -166,6 +166,8 @@ The `LinkSettings` option allows to configure the Link behaviour:
   - `https://app.usercentrics.eu`
   - `robinhood://`
 
+  This flag does not change which link tokens are accepted: a link token must always decode to an `https` URL on `meshconnect.com` or `meshpay.com` (or a subdomain), with no user name or password in the URL. Any other link token calls `onExit` with `Invalid link token provided`.
+
 #### Withdrawal events
 
 When a user confirms a withdrawal, `onEvent` receives a `withdrawalRequested` event, then Link calls `onExit`.

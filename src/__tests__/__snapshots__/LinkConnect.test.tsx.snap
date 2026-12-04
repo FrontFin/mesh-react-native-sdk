@@ -50,8 +50,8 @@ exports[`LinkConnect Component renders correctly when linkToken is provided 1`] 
         cacheMode="LOAD_DEFAULT"
         domStorageEnabled={true}
         injectedJavaScript="
-    window.meshSdkPlatform='reactNative';
-    window.meshSdkVersion='2.6.0';
+    window.meshSdkPlatform="reactNative";
+    window.meshSdkVersion="2.6.1";
   "
         javaScriptCanOpenWindowsAutomatically={true}
         javaScriptEnabled={true}
@@ -101,7 +101,7 @@ exports[`LinkConnect Component renders correctly when linkToken is provided 1`] 
         setSupportMultipleWindows={true}
         source={
           {
-            "uri": "https://web.getfront.com/b2b-iframe/test-account-random/broker-connect/catalog1?platform=reactNative",
+            "uri": "https://web.meshconnect.com/b2b-iframe/test-account-random/broker-connect/catalog1?platform=reactNative",
           }
         }
         startInLoadingState={true}

@@ -5,7 +5,7 @@ import { WebViewNativeEvent } from 'react-native-webview/lib/WebViewTypes';
 
 import {
   decode64,
-  isValidUrl,
+  isTrustedLinkUrl,
   addURLParam,
   removeURLParam,
   isDarkLinkTheme,
@@ -52,7 +52,9 @@ const useSDKCallbacks = (props: LinkConnectTokenConfiguration) => {
         const settings = bootSettings.current.settings;
         let decodedUrl = decode64(props.linkToken);
 
-        if (!isValidUrl(decodedUrl)) {
+        // The decoded host decides who gets the access tokens and the
+        // callback bridge, so it must be a Mesh Link host.
+        if (!isTrustedLinkUrl(decodedUrl)) {
           throw new Error('Invalid link token provided');
         }
 

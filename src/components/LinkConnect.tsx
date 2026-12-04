@@ -16,7 +16,11 @@ import { useSDKCallbacks } from '../hooks/useSDKCallbacks';
 import { useWebViewRecovery } from '../hooks/useWebViewRecovery';
 import { useAndroidBackHandler } from '../hooks/useAndroidBackHandler';
 import { sdkSpecs } from '../utils/sdkConfig';
-import { isAppLaunchScheme, isExternallyOpenedOrigin } from '../utils';
+import {
+  isAppLaunchScheme,
+  isExternallyOpenedOrigin,
+  toInjectableJson,
+} from '../utils';
 import { getThemeColors } from '../utils/theme';
 import {
   WHITELISTED_ORIGINS,
@@ -121,15 +125,17 @@ const LinkConnectPrimary = (props: LinkConnectTokenConfiguration) => {
 
   const injectedScript = useMemo(() => {
     let sdkTypeScript = `
-    window.meshSdkPlatform='${sdkSpecs.platform}';
-    window.meshSdkVersion='${sdkSpecs.version}';
+    window.meshSdkPlatform=${JSON.stringify(sdkSpecs.platform)};
+    window.meshSdkVersion=${JSON.stringify(sdkSpecs.version)};
   `;
 
+    // Link reads window.accessTokens as a JSON string. toInjectableJson makes
+    // that string a safe JS literal, so no token value can end it early.
     if (props.settings) {
       sdkTypeScript += `
-        window.accessTokens='${JSON.stringify(
+        window.accessTokens=${toInjectableJson(
           props.settings.accessTokens || {}
-        )}';
+        )};
       `;
     }
 

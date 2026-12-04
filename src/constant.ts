@@ -76,6 +76,22 @@ export const TIER1_READY_TIMEOUT_MS = 5000;
  */
 export const TIER2_READY_TIMEOUT_MS = 8000;
 
+/**
+ * Domains that serve Mesh Link. A link token must decode to an https URL on one
+ * of these domains, or a subdomain of one, before the SDK loads it. Same list as
+ * the web SDK.
+ */
+export const TRUSTED_LINK_DOMAINS = [
+  'meshconnect.com',
+  'meshpay.com',
+];
+
+/**
+ * Loopback hosts, trusted over http or https on any port in development builds
+ * only, for local Link work. A remote host is never admitted this way.
+ */
+export const LOCAL_LINK_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
+
 export const WHITELISTED_ORIGINS = [
   '*.meshconnect.com',
   '*.meshpay.com',
