@@ -166,7 +166,7 @@ The `LinkSettings` option allows to configure the Link behaviour:
   - `https://app.usercentrics.eu`
   - `robinhood://`
 
-  This flag does not change which link tokens are accepted: a link token must always decode to an `https` URL on `meshconnect.com` or `meshpay.com` (or a subdomain), using only standard URL characters and no `@`. The same applies after the SDK adds `theme`, `language` and `displayFiatCurrency`. Any other link token calls `onExit` with `Invalid link token provided`.
+  `disableDomainWhiteList` does not change which link tokens are accepted: a link token must always decode to an `https` URL on `meshconnect.com` or `meshpay.com` (or a subdomain), using only standard URL characters and no `@`. The same applies after the SDK adds `theme`, `language` and `displayFiatCurrency`. Any other link token calls `onExit` with `Invalid link token provided`.
 
 #### Withdrawal events
 

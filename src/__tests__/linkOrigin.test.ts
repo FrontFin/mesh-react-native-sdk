@@ -8,6 +8,8 @@ describe('isTrustedLinkUrl', () => {
     'https://meshconnect.com/',
     'https://link.meshpay.com/session?th=dark',
     'https://link.dev.meshpay.com:443/x',
+    // Silent migration token shape: no '/' before the query.
+    'https://link.meshpay.com?token=AbC-_.~123',
     'https://WEB.MESHCONNECT.COM/x',
   ])('accepts %s', (url) => {
     expect(isTrustedLinkUrl(url)).toBe(true);

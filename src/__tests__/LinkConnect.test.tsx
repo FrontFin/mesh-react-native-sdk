@@ -301,6 +301,19 @@ describe('LinkConnect Component', () => {
     expect(mockWebViewMount).not.toHaveBeenCalled();
   });
 
+  it('loads a silent migration token on link.meshpay.com', () => {
+    mockWebViewMount.mockClear();
+    mockOnExit.mockClear();
+    const linkToken = Buffer.from(
+      'https://link.meshpay.com?token=AbC-_.~123'
+    ).toString('base64');
+    render(<LinkConnect linkToken={linkToken} onExit={mockOnExit} />);
+    expect(mockOnExit).not.toHaveBeenCalled();
+    expect(mockWebViewMount).toHaveBeenCalledWith(
+      'https://link.meshpay.com?token=AbC-_.~123&platform=reactNative'
+    );
+  });
+
   it('injects accessTokens as exactly the given data, whatever the values hold', async () => {
     const hostile = [
       "x'; window.pwned = 1; //",
