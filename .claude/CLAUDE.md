@@ -267,4 +267,4 @@ When creating PRs (via `gh pr create` or the GitHub UI), always use the repo tem
 - **Adding a new `LinkSettings` field:** Add the optional field to `LinkSettings` in `src/types/index.ts`, update `sdkConfig.ts` to pass it as a URL query parameter, and add tests.
 - **Theme values:** Use `'light'`, `'dark'`, or `'system'` — the `theme.ts` utility resolves `'system'` to the device's current color scheme.
 - **URL query parameters added by SDK:** `lng` (language), `fiatCur` (display fiat currency), `theme` (UI theme) — see `src/utils/sdkConfig.ts`.
-- **Domain whitelist:** When `disableDomainWhiteList` is `false` (default), only Mesh-approved domains load in the WebView. Setting it to `true` relaxes later navigations only: the link token itself must still decode to https on a Mesh Link domain (`TRUSTED_LINK_DOMAINS`) or a loopback host.
+- **Domain whitelist:** When `disableDomainWhiteList` is `false` (default), only Mesh-approved domains load in the WebView. Setting it to `true` relaxes later navigations only: the link token itself must still decode to https on a Mesh Link domain (`TRUSTED_LINK_DOMAINS`), or a loopback host in development builds only.

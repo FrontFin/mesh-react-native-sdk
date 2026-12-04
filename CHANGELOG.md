@@ -7,7 +7,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Security
 
-- A link token must now decode to an `https` URL on `meshconnect.com` or `meshpay.com` (or a subdomain), or, in development builds only, to a loopback host. Any other link token calls `onExit` with `Invalid link token provided` and is never loaded. This applies even with `disableDomainWhiteList`. Before, any `http` or `https` URL was loaded into the web view that receives `accessTokens` and the callback bridge.
+- A link token must now decode to an `https` URL on `meshconnect.com` or `meshpay.com` (or a subdomain), or, in development builds only, to a loopback host. The URL may hold only standard URL characters and no `@`. Any other link token calls `onExit` with `Invalid link token provided` and is never loaded. This applies even with `disableDomainWhiteList`. Before, any `http` or `https` URL was loaded into the web view that receives `accessTokens` and the callback bridge.
 - `settings.accessTokens` is now injected as a safely escaped string. A value with an apostrophe (for example the account name `John's IRA`) used to end the script early: it could run as code in Link, and it stopped `window.meshSdkPlatform` and `window.meshSdkVersion` from being set.
 
 ## 2.6.0

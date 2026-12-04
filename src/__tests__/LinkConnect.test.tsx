@@ -248,6 +248,7 @@ describe('LinkConnect Component', () => {
     'https://a.meshconnect.com.attacker.example/',
     'https://web.meshconnect.com@attacker.example/',
     'https://web.meshconnect.com\\@attacker.example/',
+    'https://web.meshconnect.com#@attacker.example/?platform=reactNative|',
   ])('rejects a link token for %s and never loads it', (url) => {
     mockWebViewMount.mockClear();
     const linkToken = Buffer.from(url).toString('base64');
@@ -263,6 +264,36 @@ describe('LinkConnect Component', () => {
       <LinkConnect
         linkToken={linkToken}
         disableDomainWhiteList
+        onExit={mockOnExit}
+      />
+    );
+    expect(mockOnExit).toHaveBeenCalledWith('Invalid link token provided');
+    expect(mockWebViewMount).not.toHaveBeenCalled();
+  });
+
+  it('still loads a Mesh link token with the domain whitelist disabled', () => {
+    mockWebViewMount.mockClear();
+    mockOnExit.mockClear();
+    render(
+      <LinkConnect
+        linkToken={SAMPLE_LINK_TOKEN}
+        disableDomainWhiteList
+        onExit={mockOnExit}
+      />
+    );
+    expect(mockOnExit).not.toHaveBeenCalled();
+    expect(mockWebViewMount).toHaveBeenCalledWith(
+      expect.stringContaining('https://web.meshconnect.com/')
+    );
+  });
+
+  it('rejects the link when a setting would put an unsafe character in the URL', () => {
+    mockWebViewMount.mockClear();
+    mockOnExit.mockClear();
+    render(
+      <LinkConnect
+        linkToken={SAMPLE_LINK_TOKEN}
+        settings={{ displayFiatCurrency: 'USD|' }}
         onExit={mockOnExit}
       />
     );

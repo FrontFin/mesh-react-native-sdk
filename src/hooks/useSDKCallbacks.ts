@@ -91,6 +91,12 @@ const useSDKCallbacks = (props: LinkConnectTokenConfiguration) => {
           decodedUrl = addURLParam(decodedUrl, 'platform', sdkSpecs.platform);
         }
 
+        // Check again with the params added: the WebView loads this exact
+        // string, so the host must still be a Mesh Link host.
+        if (!isTrustedLinkUrl(decodedUrl)) {
+          throw new Error('Invalid link token provided');
+        }
+
         // Save the decoded URL to state to load in the WebView
         setSystemIsDark(deviceIsDark);
         setLinkUrl(decodedUrl);

@@ -1,16 +1,18 @@
 import { LOCAL_LINK_HOSTS, TRUSTED_LINK_DOMAINS } from '../constant';
 
-// Scheme and authority of the raw string, with no normalisation. Browsers and
-// Apple's URL parser disagree on backslashes, userinfo, whitespace and encoding
-// (WKWebView loads https://web.meshconnect.com\@evil.example from evil.example),
-// so the authority must be a bare host and optional port that every parser
-// reads the same way.
-const LINK_URL = /^(https?):\/\/([^/?#\\]*)([/?#]|$)/i;
+// Only plain RFC 3986 URL characters, and no `@`. When a URL holds anything else
+// (a backslash, `|`, a space, a second `#`, any non-ASCII), React Native on iOS
+// percent-encodes it before loading, and that can move the host:
+// https://web.meshconnect.com\@evil.example and, on iOS 16 and older,
+// https://web.meshconnect.com#@evil.example/x| both load evil.example. With this
+// set the URL is loaded exactly as checked here.
+const URL_CHARS = /^[A-Za-z0-9\-._~:/?#[\]!$&'()*+,;=%]+$/;
+// Every `%` must start a valid escape.
+const BAD_ESCAPE = /%(?![0-9A-Fa-f]{2})/;
+// Scheme and authority of the raw string, with no normalisation.
+const LINK_URL = /^(https?):\/\/([^/?#]*)([/?#]|$)/i;
+// A bare host and optional port, which every parser reads the same way.
 const AUTHORITY = /^([a-z0-9.-]+|\[::1\])(:\d{1,5})?$/i;
-// A browser silently drops tabs and newlines from a URL, so the host it loads can
-// differ from the one parsed here. Refuse any whitespace, control character or
-// backslash anywhere in the URL.
-const UNSAFE_CHARS = /[\s\u0000-\u001f\u007f\\]/;
 
 const isTrustedDomain = (host: string): boolean =>
   TRUSTED_LINK_DOMAINS.some(
@@ -26,7 +28,12 @@ const isTrustedDomain = (host: string): boolean =>
  * the integrator sets `disableDomainWhiteList`.
  */
 export const isTrustedLinkUrl = (url: string | null): boolean => {
-  if (typeof url !== 'string' || UNSAFE_CHARS.test(url)) {
+  if (
+    typeof url !== 'string' ||
+    !URL_CHARS.test(url) ||
+    BAD_ESCAPE.test(url) ||
+    url.indexOf('#') !== url.lastIndexOf('#')
+  ) {
     return false;
   }
 
