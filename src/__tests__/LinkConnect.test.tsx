@@ -48,6 +48,7 @@ const SAMPLE_LINK_TOKEN = Buffer.from(
 describe('LinkConnect Component', () => {
   beforeEach(() => {
     mockReload.mockClear();
+    mockOnExit.mockClear();
     jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     // Default to foreground; the backgrounded-recovery test overrides this.
     (AppState as any).currentState = 'active';
@@ -273,7 +274,6 @@ describe('LinkConnect Component', () => {
 
   it('still loads a Mesh link token with the domain whitelist disabled', () => {
     mockWebViewMount.mockClear();
-    mockOnExit.mockClear();
     render(
       <LinkConnect
         linkToken={SAMPLE_LINK_TOKEN}
@@ -289,7 +289,6 @@ describe('LinkConnect Component', () => {
 
   it('rejects the link when a setting would put an unsafe character in the URL', () => {
     mockWebViewMount.mockClear();
-    mockOnExit.mockClear();
     render(
       <LinkConnect
         linkToken={SAMPLE_LINK_TOKEN}
@@ -303,7 +302,6 @@ describe('LinkConnect Component', () => {
 
   it('loads a silent migration token on link.meshpay.com', () => {
     mockWebViewMount.mockClear();
-    mockOnExit.mockClear();
     const linkToken = Buffer.from(
       'https://link.meshpay.com?token=AbC-_.~123'
     ).toString('base64');
