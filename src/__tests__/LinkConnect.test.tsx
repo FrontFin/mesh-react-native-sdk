@@ -41,12 +41,14 @@ jest.mock('react-native-webview', () => {
 
 // Mock callback functions
 const mockOnExit = jest.fn();
-const SAMPLE_LINK_TOKEN =
-  'aHR0cHM6Ly93ZWIuZ2V0ZnJvbnQuY29tL2IyYi1pZnJhbWUvdGVzdC1hY2NvdW50LXJhbmRvbS9icm9rZXItY29ubmVjdC9jYXRhbG9nMQ==';
+const SAMPLE_LINK_TOKEN = Buffer.from(
+  'https://web.meshconnect.com/b2b-iframe/test-account-random/broker-connect/catalog1'
+).toString('base64');
 
 describe('LinkConnect Component', () => {
   beforeEach(() => {
     mockReload.mockClear();
+    mockOnExit.mockClear();
     jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     // Default to foreground; the backgrounded-recovery test overrides this.
     (AppState as any).currentState = 'active';
@@ -239,6 +241,107 @@ describe('LinkConnect Component', () => {
   it('handles onError callback for invalid linkToken', () => {
     render(<LinkConnect linkToken={'invalid=='} onExit={mockOnExit} />);
     expect(mockOnExit).toHaveBeenCalledWith('Invalid link token provided');
+  });
+
+  it.each([
+    'http://web.meshconnect.com/',
+    'https://accounts.google.com/',
+    'https://a.meshconnect.com.attacker.example/',
+    'https://web.meshconnect.com@attacker.example/',
+    'https://web.meshconnect.com\\@attacker.example/',
+    'https://web.meshconnect.com#@attacker.example/?platform=reactNative|',
+  ])('rejects a link token for %s and never loads it', (url) => {
+    mockWebViewMount.mockClear();
+    const linkToken = Buffer.from(url).toString('base64');
+    render(<LinkConnect linkToken={linkToken} onExit={mockOnExit} />);
+    expect(mockOnExit).toHaveBeenCalledWith('Invalid link token provided');
+    expect(mockWebViewMount).not.toHaveBeenCalled();
+  });
+
+  it('rejects a non-Mesh link token even with the domain whitelist disabled', () => {
+    mockWebViewMount.mockClear();
+    const linkToken = Buffer.from('https://attacker.example/').toString('base64');
+    render(
+      <LinkConnect
+        linkToken={linkToken}
+        disableDomainWhiteList
+        onExit={mockOnExit}
+      />
+    );
+    expect(mockOnExit).toHaveBeenCalledWith('Invalid link token provided');
+    expect(mockWebViewMount).not.toHaveBeenCalled();
+  });
+
+  it('still loads a Mesh link token with the domain whitelist disabled', () => {
+    mockWebViewMount.mockClear();
+    render(
+      <LinkConnect
+        linkToken={SAMPLE_LINK_TOKEN}
+        disableDomainWhiteList
+        onExit={mockOnExit}
+      />
+    );
+    expect(mockOnExit).not.toHaveBeenCalled();
+    expect(mockWebViewMount).toHaveBeenCalledWith(
+      expect.stringContaining('https://web.meshconnect.com/')
+    );
+  });
+
+  it('rejects the link when a setting would put an unsafe character in the URL', () => {
+    mockWebViewMount.mockClear();
+    render(
+      <LinkConnect
+        linkToken={SAMPLE_LINK_TOKEN}
+        settings={{ displayFiatCurrency: 'USD|' }}
+        onExit={mockOnExit}
+      />
+    );
+    expect(mockOnExit).toHaveBeenCalledWith('Invalid link token provided');
+    expect(mockWebViewMount).not.toHaveBeenCalled();
+  });
+
+  it('loads a silent migration token on link.meshpay.com', () => {
+    mockWebViewMount.mockClear();
+    const linkToken = Buffer.from(
+      'https://link.meshpay.com?token=AbC-_.~123'
+    ).toString('base64');
+    render(<LinkConnect linkToken={linkToken} onExit={mockOnExit} />);
+    expect(mockOnExit).not.toHaveBeenCalled();
+    expect(mockWebViewMount).toHaveBeenCalledWith(
+      'https://link.meshpay.com?token=AbC-_.~123&platform=reactNative'
+    );
+  });
+
+  it('injects accessTokens as exactly the given data, whatever the values hold', async () => {
+    const hostile = [
+      "x'; window.pwned = 1; //",
+      "John's IRA",
+      'back\\slash "quote"',
+      'line\nbreak',
+      `sep${String.fromCharCode(0x2028)}${String.fromCharCode(0x2029)}`,
+      '</script><script>window.pwned = 1</script>',
+    ];
+    const accessTokens = hostile.map((accountName, i) => ({
+      accountId: `${i}`,
+      accountName,
+      accessToken: `token-${i}`,
+      brokerType: 'robinhood',
+      brokerName: 'Robinhood',
+    }));
+    const { getByTestId } = render(
+      <LinkConnect linkToken={SAMPLE_LINK_TOKEN} settings={{ accessTokens }} />
+    );
+    await waitFor(() => getByTestId('webview'));
+    const script: string = getByTestId('webview').props.injectedJavaScript;
+
+    const page: Record<string, unknown> = {};
+    // eslint-disable-next-line no-new-func
+    new Function('window', script)(page);
+
+    expect(JSON.parse(page.accessTokens as string)).toEqual(accessTokens);
+    expect(page.meshSdkPlatform).toBe('reactNative');
+    expect(page.meshSdkVersion).toEqual(expect.any(String));
+    expect(page.pwned).toBeUndefined();
   });
 
   it('clears loading state on onLoadEnd', async () => {

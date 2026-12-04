@@ -123,8 +123,8 @@ const utils = [
   'index.d.ts',
   'base64.js',
   'base64.d.ts',
-  'isUrl.js',
-  'isUrl.d.ts',
+  'linkOrigin.js',
+  'linkOrigin.d.ts',
   'sdkConfig.js',
   'sdkConfig.d.ts'
 ];

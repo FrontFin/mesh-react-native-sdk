@@ -3,6 +3,13 @@
 All notable changes to the Mesh Connect React Native SDK are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## 2.6.1
+
+### Security
+
+- Link tokens now load only from `https` on `meshconnect.com`, `meshpay.com` or their subdomains, also with `disableDomainWhiteList`. Any other token calls `onExit` with `Invalid link token provided`. Old `getfront.com` tokens stop working.
+- `accessTokens` are now escaped before they go into Link. An apostrophe in an account name (like `John's IRA`) can no longer break the script.
+
 ## 2.6.0
 
 ### Fixed
