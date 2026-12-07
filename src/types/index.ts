@@ -25,7 +25,6 @@ export type LinkEventType =
   | LinkTransferQrGenerated
   | HomePageMethodSelected
   | WebViewLoadFailed
-  | WebViewNavigationBlocked
   | IntegrationMfaRequired
   | IntegrationMfaEntered
   | IntegrationOAuthStarted
@@ -531,18 +530,6 @@ export interface WebViewLoadFailed {
     url: string;
     errorCode?: number;
     errorDescription?: string;
-  };
-}
-
-/**
- * The Link WebView started to load a main page that is not on the allowed
- * list (an Android form POST is not checked before it loads). The SDK closes
- * Link right after this event, with an `onExit` message.
- */
-export interface WebViewNavigationBlocked {
-  type: 'webViewNavigationBlocked';
-  payload: {
-    url: string;
   };
 }
 

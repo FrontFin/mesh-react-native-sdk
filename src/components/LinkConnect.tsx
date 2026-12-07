@@ -176,10 +176,6 @@ const LinkConnectPrimary = (props: LinkConnectTokenConfiguration) => {
     webViewRef.current?.stopLoading();
     blockedLinkUrlRef.current = linkUrl;
     setBlockedLinkUrl(linkUrl);
-    props.onEvent?.({
-      type: 'webViewNavigationBlocked',
-      payload: { url: nativeEvent.url },
-    });
     isOAuthInProgress.current = false;
     props.onExit?.(
       'Link was closed because it started to load a page that is not allowed'

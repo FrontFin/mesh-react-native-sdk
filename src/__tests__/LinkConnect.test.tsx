@@ -427,9 +427,8 @@ describe('LinkConnect Component', () => {
     });
 
     it('stops it, removes the WebView and closes Link', async () => {
-      const onEvent = jest.fn();
       const { getByTestId, queryByTestId } = render(
-        <LinkConnect linkToken={SAMPLE_LINK_TOKEN} onEvent={onEvent} onExit={mockOnExit} />
+        <LinkConnect linkToken={SAMPLE_LINK_TOKEN} onExit={mockOnExit} />
       );
       await waitFor(() => getByTestId('webview'));
       act(() =>
@@ -440,17 +439,12 @@ describe('LinkConnect Component', () => {
 
       expect(mockStopLoading).toHaveBeenCalledTimes(1);
       expect(queryByTestId('webview')).toBeNull();
-      expect(onEvent).toHaveBeenCalledWith({
-        type: 'webViewNavigationBlocked',
-        payload: { url: 'https://attacker.example/' },
-      });
       expect(mockOnExit).toHaveBeenCalledWith(blockedMessage);
     });
 
     it('closes Link once, however often the blocked page navigates', async () => {
-      const onEvent = jest.fn();
       const { getByTestId } = render(
-        <LinkConnect linkToken={SAMPLE_LINK_TOKEN} onEvent={onEvent} onExit={mockOnExit} />
+        <LinkConnect linkToken={SAMPLE_LINK_TOKEN} onExit={mockOnExit} />
       );
       await waitFor(() => getByTestId('webview'));
       const { onLoadStart } = getByTestId('webview').props;
@@ -459,7 +453,7 @@ describe('LinkConnect Component', () => {
         onLoadStart({ nativeEvent: { url: 'https://attacker.example/a' } });
       });
 
-      expect(onEvent).toHaveBeenCalledTimes(1);
+      expect(mockStopLoading).toHaveBeenCalledTimes(1);
       expect(mockOnExit).toHaveBeenCalledTimes(1);
     });
 

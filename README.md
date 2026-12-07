@@ -168,7 +168,7 @@ The `LinkSettings` option allows to configure the Link behaviour:
 
   `disableDomainWhiteList` does not change which link tokens are accepted: a link token must always decode to an `https` URL on `meshconnect.com` or `meshpay.com` (or a subdomain), using only standard URL characters and no `@`. The same applies after the SDK adds `theme`, `language` and `displayFiatCurrency`. Any other link token calls `onExit` with `Invalid link token provided`.
 
-  With the whitelist on, the SDK also checks each main page after it starts to load (Android does not check a form POST before it loads). If the page is not on the list, the SDK closes Link: it sends a `webViewNavigationBlocked` event with the page URL, then calls `onExit` with `Link was closed because it started to load a page that is not allowed`.
+  With the whitelist on, the SDK also checks each main page after it starts to load (Android does not check a form POST before it loads). If the page is not on the list, the SDK stops the page and closes Link: it calls `onExit` with `Link was closed because it started to load a page that is not allowed`.
 
   Whatever `disableDomainWhiteList` is set to, only pages on `meshconnect.com` or `meshpay.com` (https) get `accessTokens`, and only messages from those pages reach `onIntegrationConnected`, `onTransferFinished`, `onEvent` and `onExit`.
 
