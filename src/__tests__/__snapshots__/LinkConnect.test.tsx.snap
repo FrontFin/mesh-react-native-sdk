@@ -59,6 +59,7 @@ exports[`LinkConnect Component renders correctly when linkToken is provided 1`] 
         onError={[Function]}
         onHttpError={[Function]}
         onLoadEnd={[Function]}
+        onLoadStart={[Function]}
         onMessage={[Function]}
         onNavigationStateChange={[Function]}
         onOpenWindow={[Function]}

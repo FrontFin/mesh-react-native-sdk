@@ -17,6 +17,7 @@ jest.mock('react-native/Libraries/Utilities/useColorScheme', () => {
 var mockReload = jest.fn();
 var mockInject = jest.fn();
 var mockGoBack = jest.fn();
+var mockStopLoading = jest.fn();
 // One call per WebView mount. A second call for the same link token means Link
 // was loaded again with a code that is already spent (PRG-2530).
 var mockWebViewMount = jest.fn();
@@ -30,6 +31,7 @@ jest.mock('react-native-webview', () => {
         reload: mockReload,
         injectJavaScript: mockInject,
         goBack: mockGoBack,
+        stopLoading: mockStopLoading,
       }));
       React.useEffect(() => {
         mockWebViewMount(props.source?.uri);
@@ -312,7 +314,8 @@ describe('LinkConnect Component', () => {
     );
   });
 
-  it('injects accessTokens as exactly the given data, whatever the values hold', async () => {
+  describe('access tokens go to Mesh pages only', () => {
+    const MESH_PAGE = 'https://web.meshconnect.com/broker-connect/catalog';
     const hostile = [
       "x'; window.pwned = 1; //",
       "John's IRA",
@@ -325,29 +328,198 @@ describe('LinkConnect Component', () => {
       accountId: `${i}`,
       accountName,
       accessToken: `token-${i}`,
-      brokerType: 'robinhood',
+      brokerType: 'robinhood' as const,
       brokerName: 'Robinhood',
     }));
-    const { getByTestId } = render(
-      <LinkConnect linkToken={SAMPLE_LINK_TOKEN} settings={{ accessTokens }} />
-    );
-    await waitFor(() => getByTestId('webview'));
-    const script: string = getByTestId('webview').props.injectedJavaScript;
 
-    const page: Record<string, unknown> = {};
-    // eslint-disable-next-line no-new-func
-    new Function('window', script)(page);
+    afterEach(() => mockInject.mockClear());
 
-    expect(JSON.parse(page.accessTokens as string)).toEqual(accessTokens);
-    expect(page.meshSdkPlatform).toBe('reactNative');
-    expect(page.meshSdkVersion).toEqual(expect.any(String));
-    expect(page.pwned).toBeUndefined();
+    // Runs a script the SDK gives the WebView on a page at this location.
+    const runOnPage = (script: string, protocol: string, hostname: string) => {
+      const page: Record<string, unknown> = { location: { protocol, hostname } };
+      // eslint-disable-next-line no-new-func
+      new Function('window', script)(page);
+      return page;
+    };
+
+    // Renders Link and reports that this page finished loading.
+    const loadPage = async (url: string, settings?: object) => {
+      const { getByTestId } = render(
+        <LinkConnect linkToken={SAMPLE_LINK_TOKEN} settings={settings} />
+      );
+      await waitFor(() => getByTestId('webview'));
+      const webview = getByTestId('webview');
+      act(() => webview.props.onLoadEnd({ nativeEvent: { url } }));
+      return webview;
+    };
+
+    it('never puts the tokens in the script every page gets', async () => {
+      const webview = await loadPage(MESH_PAGE, { accessTokens });
+      const page = runOnPage(webview.props.injectedJavaScript, 'https:', 'attacker.example');
+
+      expect(page.accessTokens).toBeUndefined();
+      expect(page.meshSdkPlatform).toBe('reactNative');
+      expect(page.meshSdkVersion).toEqual(expect.any(String));
+    });
+
+    it('injects exactly the given tokens when a Mesh page loaded', async () => {
+      await loadPage(MESH_PAGE, { accessTokens });
+
+      expect(mockInject).toHaveBeenCalledTimes(1);
+      const page = runOnPage(mockInject.mock.calls[0][0], 'https:', 'web.meshconnect.com');
+      expect(JSON.parse(page.accessTokens as string)).toEqual(accessTokens);
+      expect(page.pwned).toBeUndefined();
+    });
+
+    it.each([
+      // Another page loaded before the script ran.
+      ['https:', 'attacker.example'],
+      ['https:', 'web.meshconnect.com.attacker.example'],
+      // Same host over http: content an attacker on the network could serve.
+      ['http:', 'web.meshconnect.com'],
+    ])('keeps the injected tokens off a page on %s//%s', async (protocol, hostname) => {
+      await loadPage(MESH_PAGE, { accessTokens });
+
+      const page = runOnPage(mockInject.mock.calls[0][0], protocol, hostname);
+      expect(page.accessTokens).toBeUndefined();
+    });
+
+    it.each([
+      'https://attacker.example/',
+      'https://www.okx.com/oauth',
+      'http://web.meshconnect.com/',
+    ])('injects nothing when %s loaded', async (url) => {
+      await loadPage(url, { accessTokens });
+
+      expect(mockInject).not.toHaveBeenCalled();
+    });
+
+    it('injects nothing without settings', async () => {
+      await loadPage(MESH_PAGE);
+
+      expect(mockInject).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('a main page that is not allowed (Android POST)', () => {
+    const blockedMessage =
+      'Link was closed because it started to load a page that is not allowed';
+
+    afterEach(() => mockStopLoading.mockClear());
+
+    it.each([
+      'https://web.meshconnect.com/broker-connect/catalog',
+      'https://www.okx.com/account/oauth',
+      'https://accounts.google.com/o/oauth2/auth',
+      'about:blank',
+    ])('lets %s load', async (url) => {
+      const onEvent = jest.fn();
+      const { getByTestId } = render(
+        <LinkConnect linkToken={SAMPLE_LINK_TOKEN} onEvent={onEvent} onExit={mockOnExit} />
+      );
+      await waitFor(() => getByTestId('webview'));
+      act(() => getByTestId('webview').props.onLoadStart({ nativeEvent: { url } }));
+
+      expect(mockStopLoading).not.toHaveBeenCalled();
+      expect(onEvent).not.toHaveBeenCalled();
+      expect(mockOnExit).not.toHaveBeenCalled();
+      expect(getByTestId('webview')).toBeTruthy();
+    });
+
+    it('stops it, removes the WebView and closes Link', async () => {
+      const onEvent = jest.fn();
+      const { getByTestId, queryByTestId } = render(
+        <LinkConnect linkToken={SAMPLE_LINK_TOKEN} onEvent={onEvent} onExit={mockOnExit} />
+      );
+      await waitFor(() => getByTestId('webview'));
+      act(() =>
+        getByTestId('webview').props.onLoadStart({
+          nativeEvent: { url: 'https://attacker.example/' },
+        })
+      );
+
+      expect(mockStopLoading).toHaveBeenCalledTimes(1);
+      expect(queryByTestId('webview')).toBeNull();
+      expect(onEvent).toHaveBeenCalledWith({
+        type: 'webViewNavigationBlocked',
+        payload: { url: 'https://attacker.example/' },
+      });
+      expect(mockOnExit).toHaveBeenCalledWith(blockedMessage);
+    });
+
+    it('closes Link once, however often the blocked page navigates', async () => {
+      const onEvent = jest.fn();
+      const { getByTestId } = render(
+        <LinkConnect linkToken={SAMPLE_LINK_TOKEN} onEvent={onEvent} onExit={mockOnExit} />
+      );
+      await waitFor(() => getByTestId('webview'));
+      const { onLoadStart } = getByTestId('webview').props;
+      act(() => {
+        onLoadStart({ nativeEvent: { url: 'https://attacker.example/' } });
+        onLoadStart({ nativeEvent: { url: 'https://attacker.example/a' } });
+      });
+
+      expect(onEvent).toHaveBeenCalledTimes(1);
+      expect(mockOnExit).toHaveBeenCalledTimes(1);
+    });
+
+    it('opens nothing outside the app for the blocked page', async () => {
+      const { getByTestId } = render(
+        <LinkConnect linkToken={SAMPLE_LINK_TOKEN} onExit={mockOnExit} />
+      );
+      await waitFor(() => getByTestId('webview'));
+      const props = getByTestId('webview').props;
+      act(() => props.onLoadStart({ nativeEvent: { url: 'https://attacker.example/' } }));
+
+      props.onOpenWindow({ nativeEvent: { targetUrl: 'https://attacker.example/x' } });
+      const result = props.onShouldStartLoadWithRequest({ url: 'metamask://wc?uri=x' });
+
+      expect(result).toBe(false);
+      expect(Linking.openURL).not.toHaveBeenCalled();
+    });
+
+    it('opens a new WebView for a new link token', async () => {
+      const { getByTestId, queryByTestId, rerender } = render(
+        <LinkConnect linkToken={SAMPLE_LINK_TOKEN} onExit={mockOnExit} />
+      );
+      await waitFor(() => getByTestId('webview'));
+      act(() =>
+        getByTestId('webview').props.onLoadStart({
+          nativeEvent: { url: 'https://attacker.example/' },
+        })
+      );
+      expect(queryByTestId('webview')).toBeNull();
+
+      rerender(
+        <LinkConnect
+          linkToken={Buffer.from('https://web.meshconnect.com/other').toString('base64')}
+          onExit={mockOnExit}
+        />
+      );
+      await waitFor(() => getByTestId('webview'));
+    });
+
+    it('lets it load when the integrator disabled the domain whitelist', async () => {
+      const { getByTestId } = render(
+        <LinkConnect linkToken={SAMPLE_LINK_TOKEN} disableDomainWhiteList onExit={mockOnExit} />
+      );
+      await waitFor(() => getByTestId('webview'));
+      act(() =>
+        getByTestId('webview').props.onLoadStart({
+          nativeEvent: { url: 'https://attacker.example/' },
+        })
+      );
+
+      expect(mockStopLoading).not.toHaveBeenCalled();
+      expect(mockOnExit).not.toHaveBeenCalled();
+      expect(getByTestId('webview')).toBeTruthy();
+    });
   });
 
   it('clears loading state on onLoadEnd', async () => {
     const { getByTestId } = render(<LinkConnect linkToken={SAMPLE_LINK_TOKEN} />);
     await waitFor(() => {
-      getByTestId('webview').props.onLoadEnd();
+      getByTestId('webview').props.onLoadEnd({ nativeEvent: { url: 'https://web.meshconnect.com/' } });
     });
   });
 
@@ -359,6 +531,46 @@ describe('LinkConnect Component', () => {
       });
       expect(result).toBe(true);
     });
+  });
+
+  it.each([
+    'https://evil.example?.google.com/',
+    'https://evil.example#.okx.com',
+    'https://x.okx.com.evil.example/',
+    'https://m.stripe.network.evil.example/',
+  ])(
+    'onShouldStartLoadWithRequest keeps %s out of the WebView (prefix match in originWhitelist)',
+    async (url) => {
+      const { getByTestId } = render(<LinkConnect linkToken={SAMPLE_LINK_TOKEN} />);
+      await waitFor(() => getByTestId('webview'));
+
+      expect(getByTestId('webview').props.onShouldStartLoadWithRequest({ url })).toBe(false);
+      expect(Linking.openURL).toHaveBeenCalledWith(url);
+    }
+  );
+
+  it('onShouldStartLoadWithRequest loads an allowed exchange page', async () => {
+    const { getByTestId } = render(<LinkConnect linkToken={SAMPLE_LINK_TOKEN} />);
+    await waitFor(() => getByTestId('webview'));
+
+    expect(
+      getByTestId('webview').props.onShouldStartLoadWithRequest({
+        url: 'https://www.okx.com/account/oauth',
+      })
+    ).toBe(true);
+  });
+
+  it('onShouldStartLoadWithRequest leaves other pages to the integrator when the whitelist is disabled', async () => {
+    const { getByTestId } = render(
+      <LinkConnect linkToken={SAMPLE_LINK_TOKEN} disableDomainWhiteList />
+    );
+    await waitFor(() => getByTestId('webview'));
+
+    expect(
+      getByTestId('webview').props.onShouldStartLoadWithRequest({
+        url: 'https://attacker.example/',
+      })
+    ).toBe(true);
   });
 
   it('onShouldStartLoadWithRequest opens external URLs via Linking and returns false', async () => {
@@ -547,7 +759,7 @@ describe('LinkConnect Component', () => {
     await waitFor(() => {
       const webview = getByTestId('webview');
       webview.props.onMessage({
-        nativeEvent: { data: JSON.stringify({ type: 'integrationOAuthStarted' }) },
+        nativeEvent: { url: 'https://web.meshconnect.com/catalog', data: JSON.stringify({ type: 'integrationOAuthStarted' }) },
       });
       webview.props.onError({
         nativeEvent: { url: 'https://web.meshconnect.com/chunk.js', code: -1009, description: '' },
@@ -611,7 +823,7 @@ describe('LinkConnect Component', () => {
     await waitFor(() => {
       const webview = getByTestId('webview');
       webview.props.onMessage({
-        nativeEvent: { data: JSON.stringify({ type: 'integrationOAuthStarted' }) },
+        nativeEvent: { url: 'https://web.meshconnect.com/catalog', data: JSON.stringify({ type: 'integrationOAuthStarted' }) },
       });
       // A dead render process can't finish an OAuth, so it must recover
       // regardless of isOAuthInProgress; the old behavior left a blank/stuck
@@ -634,7 +846,7 @@ describe('LinkConnect Component', () => {
     await waitFor(() => {
       const webview = getByTestId('webview');
       webview.props.onMessage({
-        nativeEvent: { data: JSON.stringify({ type: 'integrationOAuthStarted' }) },
+        nativeEvent: { url: 'https://web.meshconnect.com/catalog', data: JSON.stringify({ type: 'integrationOAuthStarted' }) },
       });
       webview.props.onRenderProcessGone();
       expect(mockReload).toHaveBeenCalledTimes(1);
@@ -734,6 +946,19 @@ describe('LinkConnect Component', () => {
       expect(mockGoBack).not.toHaveBeenCalled();
       expect(onExit).toHaveBeenCalledTimes(1);
       expect(alertSpy).not.toHaveBeenCalled();
+    });
+
+    it('leaves back to the host app after Link closed a blocked page', async () => {
+      const { getByTestId, remove } = renderWithBackHandler(jest.fn());
+      await waitFor(() => getByTestId('webview'));
+      expect(remove).not.toHaveBeenCalled();
+      act(() => {
+        const props = getByTestId('webview').props;
+        props.onLoadStart({ nativeEvent: { url: 'https://attacker.example/' } });
+        props.onNavigationStateChange({ url: 'https://attacker.example/', canGoBack: true });
+      });
+
+      expect(remove).toHaveBeenCalledTimes(1);
     });
 
     it('forgets the previous session history when the link token changes', async () => {

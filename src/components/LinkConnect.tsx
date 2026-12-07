@@ -1,7 +1,8 @@
 import { Linking, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 import type { WebViewNavigation } from 'react-native-webview';
-import React, { useMemo, useState } from 'react';
+import type { WebViewNavigationEvent } from 'react-native-webview/lib/WebViewTypes';
+import React, { useMemo, useRef, useState } from 'react';
 
 import { NavBar } from './NavBar';
 import { SDKContainer } from './SDKContainer';
@@ -19,6 +20,8 @@ import { sdkSpecs } from '../utils/sdkConfig';
 import {
   isAppLaunchScheme,
   isExternallyOpenedOrigin,
+  isWhitelistedPageUrl,
+  meshPageOrigin,
   toInjectableJson,
 } from '../utils';
 import { getThemeColors } from '../utils/theme';
@@ -108,8 +111,15 @@ const LinkConnectPrimary = (props: LinkConnectTokenConfiguration) => {
     useWebViewRecovery(linkUrl);
   const goBack = () => webViewRef?.current?.goBack();
 
+  // The link URL whose WebView was closed for loading a page that is not
+  // allowed. A new link token gets a new WebView. The ref is read by the
+  // WebView handlers, which can run again before the state update renders.
+  const [blockedLinkUrl, setBlockedLinkUrl] = useState<string | null>(null);
+  const blockedLinkUrlRef = useRef<string | null>(null);
+  const isBlocked = () => !!linkUrl && blockedLinkUrlRef.current === linkUrl;
+
   const trackBackNavigation = useAndroidBackHandler(
-    showWebView && !!linkUrl,
+    showWebView && !!linkUrl && blockedLinkUrl !== linkUrl,
     linkUrl,
     goBack,
     props.onExit &&
@@ -123,24 +133,58 @@ const LinkConnectPrimary = (props: LinkConnectTokenConfiguration) => {
     handleNavState(navState);
   };
 
-  const injectedScript = useMemo(() => {
-    let sdkTypeScript = `
+  const injectedScript = `
     window.meshSdkPlatform=${JSON.stringify(sdkSpecs.platform)};
     window.meshSdkVersion=${JSON.stringify(sdkSpecs.version)};
   `;
 
-    // Link reads window.accessTokens as a JSON string. toInjectableJson makes
-    // that string a safe JS literal, so no token value can end it early.
-    if (props.settings) {
-      sdkTypeScript += `
-        window.accessTokens=${toInjectableJson(
-          props.settings.accessTokens || {}
-        )};
-      `;
-    }
+  // Link reads window.accessTokens as a JSON string. toInjectableJson makes
+  // that string a safe JS literal, so no token value can end it early.
+  const tokensJson = useMemo(
+    () =>
+      props.settings ? toInjectableJson(props.settings.accessTokens || {}) : null,
+    [props.settings]
+  );
 
-    return sdkTypeScript;
-  }, [props.settings]);
+  // The access tokens go to Mesh pages only: when a Mesh page has loaded, at
+  // the same moment Android always ran injectedJavaScript. The scheme and host
+  // check in the page stops them if another page loaded in the meantime: a page
+  // script cannot fake window.location or change `+` and `===` on strings.
+  const injectTokens = (url: string) => {
+    const origin = meshPageOrigin(url);
+    if (tokensJson && origin) {
+      webViewRef.current?.injectJavaScript(
+        `if (window.location.protocol + '//' + window.location.hostname === ${JSON.stringify(origin)}) { window.accessTokens=${tokensJson}; } true;`
+      );
+    }
+  };
+
+  // by default disableDomainWhiteList is false
+  const { disableDomainWhiteList = false } = props;
+
+  // Android checks a POST navigation against the allowed list only after it
+  // starts, so a page that is not allowed is stopped here. The WebView is
+  // removed and Link closes: a link token works once, so Link cannot reload.
+  const onLoadStart = ({ nativeEvent }: WebViewNavigationEvent) => {
+    if (
+      isBlocked() ||
+      disableDomainWhiteList ||
+      isWhitelistedPageUrl(nativeEvent.url)
+    ) {
+      return;
+    }
+    webViewRef.current?.stopLoading();
+    blockedLinkUrlRef.current = linkUrl;
+    setBlockedLinkUrl(linkUrl);
+    props.onEvent?.({
+      type: 'webViewNavigationBlocked',
+      payload: { url: nativeEvent.url },
+    });
+    isOAuthInProgress.current = false;
+    props.onExit?.(
+      'Link was closed because it started to load a page that is not allowed'
+    );
+  };
 
   const SDKWrapperComponent = props.renderViewContainer
     ? SDKViewContainer
@@ -154,8 +198,6 @@ const LinkConnectPrimary = (props: LinkConnectTokenConfiguration) => {
 
   const bottomColor = getThemeColors(darkTheme, isMfs).bottom;
 
-  // by default disableDomainWhiteList is false
-  const { disableDomainWhiteList = false } = props;
   const whiteListProps = disableDomainWhiteList
     ? {}
     : { originWhitelist: WHITELISTED_ORIGINS };
@@ -171,7 +213,7 @@ const LinkConnectPrimary = (props: LinkConnectTokenConfiguration) => {
         />
       )}
       {initialLoading && <LoadingComponentWebview backgroundColor={bottomColor} />}
-      {showWebView && linkUrl && (
+      {showWebView && linkUrl && blockedLinkUrl !== linkUrl && (
         <WebView
           bounces={false}
           style={{ backgroundColor: bottomColor }}
@@ -183,8 +225,10 @@ const LinkConnectPrimary = (props: LinkConnectTokenConfiguration) => {
           source={{ uri: linkUrl }}
           cacheMode={'LOAD_DEFAULT'}
           onMessage={handleMessage}
-          onLoadEnd={() => {
+          onLoadStart={onLoadStart}
+          onLoadEnd={({ nativeEvent }) => {
             setInitialLoading(false);
+            injectTokens(nativeEvent.url);
           }}
           startInLoadingState={true}
           javaScriptEnabled={true}
@@ -211,11 +255,30 @@ const LinkConnectPrimary = (props: LinkConnectTokenConfiguration) => {
           // onOpenWindow below never fires and the deposit dead-ends.
           javaScriptCanOpenWindowsAutomatically={true}
           onShouldStartLoadWithRequest={(req) => {
+            // A blocked page may still run script until the WebView is gone.
+            if (isBlocked()) {
+              return false;
+            }
             if (isExternallyOpenedOrigin(req.url) || isAppLaunchScheme(req.url)) {
               openExternally(req.url);
               return false;
             }
-            return req.url.startsWith('http');
+            if (!req.url.startsWith('http')) {
+              return false;
+            }
+            // react-native-webview matches originWhitelist as a prefix, so
+            // https://evil.example?.google.com passes it. Check the host
+            // exactly, and send a page that fails to the browser as the
+            // library does.
+            if (
+              !disableDomainWhiteList &&
+              req.isTopFrame !== false &&
+              !isWhitelistedPageUrl(req.url)
+            ) {
+              openExternally(req.url);
+              return false;
+            }
+            return true;
           }}
           onOpenWindow={({ nativeEvent }) => {
             // Every `target="_blank"` / window.open target lands here: link-v2's
@@ -223,6 +286,9 @@ const LinkConnectPrimary = (props: LinkConnectTokenConfiguration) => {
             // (custom scheme). Both must leave the WebView; anything that could
             // execute or read local state is rejected by isAppLaunchScheme.
             const { targetUrl } = nativeEvent;
+            if (isBlocked()) {
+              return;
+            }
             if (targetUrl?.startsWith('https://') || isAppLaunchScheme(targetUrl)) {
               openExternally(targetUrl);
             }

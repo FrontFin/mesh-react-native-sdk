@@ -31,6 +31,40 @@ jest.mock('../utils/language', () => ({
 const mockedResolveLanguage = require('../utils/language')
   .resolveLanguage as jest.Mock;
 
+// Bridge messages count only when they come from a Mesh page.
+const MESH_PAGE = 'https://web.meshconnect.com/broker-connect/catalog';
+
+
+// A hook on a valid Mesh link token, and a way to send it the three bridge
+// messages that reach the host app's callbacks.
+const renderWithBridgeMessages = () => {
+  const props = {
+    linkToken: Buffer.from('https://web.meshconnect.com/catalog').toString(
+      'base64'
+    ),
+    onExit: jest.fn(),
+    onIntegrationConnected: jest.fn(),
+    onTransferFinished: jest.fn(),
+  };
+  const { result } = renderHook(() => useSDKCallbacks(props));
+  const sendAll = (url: string | undefined) =>
+    act(() => {
+      for (const message of [
+        {
+          type: 'brokerageAccountAccessToken',
+          payload: { accountTokens: [], brokerType: 'robinhood' },
+        },
+        { type: 'transferFinished', payload: { status: 'success' } },
+        { type: 'exit' },
+      ]) {
+        result.current.handleMessage({
+          nativeEvent: { url, data: JSON.stringify(message) },
+        } as unknown as WebViewMessageEvent);
+      }
+    });
+  return { props, sendAll };
+};
+
 describe('useSDKCallbacks', () => {
   const mockProps = {
     linkToken: 'c29tZVZhbGlkTGlua1Rva2Vu',
@@ -60,6 +94,7 @@ describe('useSDKCallbacks', () => {
 
     const mockMessageEvent = {
       nativeEvent: {
+        url: MESH_PAGE,
         data: JSON.stringify({ type: 'showClose' }),
       },
     } as WebViewMessageEvent;
@@ -94,12 +129,40 @@ describe('useSDKCallbacks', () => {
     expect(result.current.isOAuthInProgress.current).toBe(false);
   });
 
+  test.each([
+    'https://attacker.example/',
+    'http://web.meshconnect.com/',
+    'https://web.meshconnect.com.attacker.example/',
+    'https://www.okx.com/oauth',
+    undefined,
+  ])('drops a bridge message from %s', (url) => {
+    const { props, sendAll } = renderWithBridgeMessages();
+    sendAll(url);
+
+    expect(props.onExit).not.toHaveBeenCalled();
+    expect(props.onIntegrationConnected).not.toHaveBeenCalled();
+    expect(props.onTransferFinished).not.toHaveBeenCalled();
+  });
+
+  // iOS sends the frame URL, Android the frame origin.
+  test.each([MESH_PAGE, 'https://web.meshconnect.com'])(
+    'handles the same bridge messages from %s',
+    (url) => {
+    const { props, sendAll } = renderWithBridgeMessages();
+    sendAll(url);
+
+    expect(props.onExit).toHaveBeenCalled();
+    expect(props.onIntegrationConnected).toHaveBeenCalled();
+    expect(props.onTransferFinished).toHaveBeenCalled();
+    }
+  );
+
   test('isOAuthInProgress becomes true on integrationOAuthStarted', () => {
     const { result } = renderHook(() => useSDKCallbacks(mockProps));
 
     act(() => {
       result.current.handleMessage({
-        nativeEvent: { data: JSON.stringify({ type: 'integrationOAuthStarted' }) },
+        nativeEvent: { url: MESH_PAGE, data: JSON.stringify({ type: 'integrationOAuthStarted' }) },
       } as WebViewMessageEvent);
     });
 
@@ -111,13 +174,13 @@ describe('useSDKCallbacks', () => {
 
     act(() => {
       result.current.handleMessage({
-        nativeEvent: { data: JSON.stringify({ type: 'integrationOAuthStarted' }) },
+        nativeEvent: { url: MESH_PAGE, data: JSON.stringify({ type: 'integrationOAuthStarted' }) },
       } as WebViewMessageEvent);
     });
 
     act(() => {
       result.current.handleMessage({
-        nativeEvent: { data: JSON.stringify({ type: 'exit' }) },
+        nativeEvent: { url: MESH_PAGE, data: JSON.stringify({ type: 'exit' }) },
       } as WebViewMessageEvent);
     });
 
@@ -130,13 +193,13 @@ describe('useSDKCallbacks', () => {
     for (const type of ['close', 'done'] as const) {
       act(() => {
         result.current.handleMessage({
-          nativeEvent: { data: JSON.stringify({ type: 'integrationOAuthStarted' }) },
+          nativeEvent: { url: MESH_PAGE, data: JSON.stringify({ type: 'integrationOAuthStarted' }) },
         } as WebViewMessageEvent);
       });
 
       act(() => {
         result.current.handleMessage({
-          nativeEvent: { data: JSON.stringify({ type }) },
+          nativeEvent: { url: MESH_PAGE, data: JSON.stringify({ type }) },
         } as WebViewMessageEvent);
       });
 
@@ -149,13 +212,14 @@ describe('useSDKCallbacks', () => {
 
     act(() => {
       result.current.handleMessage({
-        nativeEvent: { data: JSON.stringify({ type: 'integrationOAuthStarted' }) },
+        nativeEvent: { url: MESH_PAGE, data: JSON.stringify({ type: 'integrationOAuthStarted' }) },
       } as WebViewMessageEvent);
     });
 
     act(() => {
       result.current.handleMessage({
         nativeEvent: {
+        url: MESH_PAGE,
           data: JSON.stringify({
             type: 'brokerageAccountAccessToken',
             payload: {
@@ -177,13 +241,14 @@ describe('useSDKCallbacks', () => {
 
     act(() => {
       result.current.handleMessage({
-        nativeEvent: { data: JSON.stringify({ type: 'integrationOAuthStarted' }) },
+        nativeEvent: { url: MESH_PAGE, data: JSON.stringify({ type: 'integrationOAuthStarted' }) },
       } as WebViewMessageEvent);
     });
 
     act(() => {
       result.current.handleMessage({
         nativeEvent: {
+        url: MESH_PAGE,
           data: JSON.stringify({
             type: 'delayedAuthentication',
             payload: {
@@ -208,7 +273,7 @@ describe('useSDKCallbacks', () => {
 
     act(() => {
       result.current.handleMessage({
-        nativeEvent: { data: JSON.stringify({ type: 'integrationOAuthStarted' }) },
+        nativeEvent: { url: MESH_PAGE, data: JSON.stringify({ type: 'integrationOAuthStarted' }) },
       } as WebViewMessageEvent);
     });
 
@@ -239,7 +304,7 @@ describe('useSDKCallbacks: withdrawalRequested', () => {
   ) =>
     act(() => {
       handleMessage({
-        nativeEvent: { data: JSON.stringify(message) },
+        nativeEvent: { url: MESH_PAGE, data: JSON.stringify(message) },
       } as WebViewMessageEvent);
     });
 
