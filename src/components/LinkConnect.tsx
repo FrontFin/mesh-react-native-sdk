@@ -173,6 +173,9 @@ const LinkConnectPrimary = (props: LinkConnectTokenConfiguration) => {
     ) {
       return;
     }
+    if (__DEV__) {
+      console.warn('Link was closed: this page is not allowed', nativeEvent.url);
+    }
     webViewRef.current?.stopLoading();
     blockedLinkUrlRef.current = linkUrl;
     setBlockedLinkUrl(linkUrl);

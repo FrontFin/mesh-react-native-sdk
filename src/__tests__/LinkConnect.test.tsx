@@ -427,6 +427,7 @@ describe('LinkConnect Component', () => {
     });
 
     it('stops it, removes the WebView and closes Link', async () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
       const { getByTestId, queryByTestId } = render(
         <LinkConnect linkToken={SAMPLE_LINK_TOKEN} onExit={mockOnExit} />
       );
@@ -440,6 +441,11 @@ describe('LinkConnect Component', () => {
       expect(mockStopLoading).toHaveBeenCalledTimes(1);
       expect(queryByTestId('webview')).toBeNull();
       expect(mockOnExit).toHaveBeenCalledWith(blockedMessage);
+      expect(warn).toHaveBeenCalledWith(
+        'Link was closed: this page is not allowed',
+        'https://attacker.example/'
+      );
+      warn.mockRestore();
     });
 
     it('closes Link once, however often the blocked page navigates', async () => {

@@ -7,14 +7,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Security
 
-- Android did not check a page loaded by a form POST against the domain whitelist. The SDK now checks each main page after it starts to load. A page that is not allowed is stopped, and Link closes with `onExit` and `Link was closed because it started to load a page that is not allowed`.
-- The whitelist now matches the exact host. Before, a URL like `https://evil.example?.google.com` passed as a prefix of an allowed origin. A main page that does not match opens in the browser.
-- `accessTokens` now go only to Mesh pages (`https` on `meshconnect.com` or `meshpay.com`). Before, every page in the WebView got them.
-- Messages from the page (`onExit`, `onIntegrationConnected`, `onTransferFinished` and events) are now accepted only from Mesh pages, also with `disableDomainWhiteList`.
+- Only Mesh pages get `accessTokens` and can send messages to the app.
+- The domain whitelist now matches the exact host, also for form POSTs on Android. If a page that is not allowed starts to load, Link closes with `onExit`.
 
 ### Changed
 
-- On iOS, `accessTokens` now arrive when the page finishes loading, not before. Link waits for them, so returning users still skip the login.
+- On iOS, `accessTokens` arrive when the page finishes loading, not before.
 
 ## 2.6.1
 
