@@ -172,7 +172,7 @@ The `LinkSettings` option allows to configure the Link behaviour:
 
   Whatever `disableDomainWhiteList` is set to, only the Link page (the host in the link token) gets `accessTokens`, and only messages from pages on `meshconnect.com` or `meshpay.com` (https) reach `onIntegrationConnected`, `onTransferFinished`, `onEvent` and `onExit`.
 
-  The message check needs `react-native-webview` 13.13.1 or newer. Older versions report the main page URL for messages from every frame.
+  With `react-native-webview` older than 13.13.1, the message check sees only the main page URL, so it cannot filter messages from frames inside a Mesh page.
 
 #### Withdrawal events
 

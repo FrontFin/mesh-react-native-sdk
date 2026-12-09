@@ -157,7 +157,13 @@ const useSDKCallbacks = (props: LinkConnectTokenConfiguration) => {
     if (!isMeshPageUrl(event.nativeEvent.url)) {
       return;
     }
-    const nativeEventData = JSON.parse(event.nativeEvent.data);
+    let nativeEventData;
+    try {
+      nativeEventData = JSON.parse(event.nativeEvent.data);
+    } catch {
+      // Not a bridge message.
+      return;
+    }
     const { type, payload } = nativeEventData;
 
     const eventType = mappedLinkEvents[type] || type;

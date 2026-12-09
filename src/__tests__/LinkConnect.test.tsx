@@ -333,12 +333,18 @@ describe('LinkConnect Component', () => {
 
     // Renders Link (the link token is on web.meshconnect.com) and runs the
     // script the WebView gives every page, on a page at this location.
-    const runOnPage = async (protocol: string, hostname: string, settings?: object) => {
+    const runOnPage = async (
+      protocol: string,
+      hostname: string,
+      settings?: object,
+      preparePage?: (page: Record<string, unknown>) => void
+    ) => {
       const { getByTestId } = render(
         <LinkConnect linkToken={SAMPLE_LINK_TOKEN} settings={settings} />
       );
       await waitFor(() => getByTestId('webview'));
       const page: Record<string, unknown> = { location: { protocol, hostname } };
+      preparePage?.(page);
       // eslint-disable-next-line no-new-func
       new Function('window', getByTestId('webview').props.injectedJavaScript)(page);
       return page;
@@ -374,6 +380,40 @@ describe('LinkConnect Component', () => {
 
       expect(page.accessTokens).toBeUndefined();
     });
+
+    it('a page that is not the Link page cannot read the tokens from the script source', async () => {
+      const leaks: { callers: unknown[]; functions: unknown[] } = {
+        callers: [],
+        functions: [],
+      };
+      // A page script can make window.meshSdkPlatform a setter and look up
+      // who called it. The setter must be sloppy (this test file is strict).
+      // eslint-disable-next-line no-new-func
+      const addSpySetter = new Function(
+        'page',
+        'leaks',
+        `Object.defineProperty(page, 'meshSdkPlatform', {
+          set: function () {
+            leaks.callers.push(arguments.callee.caller);
+            var prepare = Error.prepareStackTrace;
+            Error.prepareStackTrace = function (error, frames) { return frames; };
+            var frames = new Error().stack;
+            Error.prepareStackTrace = prepare;
+            frames.forEach(function (frame) { leaks.functions.push(frame.getFunction()); });
+          },
+        });`
+      );
+
+      await runOnPage('https:', 'attacker.example', { accessTokens }, (page) =>
+        addSpySetter(page, leaks)
+      );
+
+      expect(leaks.callers).toEqual([null]);
+      const sources = leaks.functions.filter(Boolean).map(String).join('\n');
+      accessTokens.forEach(({ accessToken }) =>
+        expect(sources).not.toContain(accessToken)
+      );
+    });
   });
 
   describe('a main page that is not allowed (Android POST)', () => {
@@ -407,6 +447,8 @@ describe('LinkConnect Component', () => {
         <LinkConnect linkToken={SAMPLE_LINK_TOKEN} onExit={mockOnExit} />
       );
       await waitFor(() => getByTestId('webview'));
+      // Blocked before the first onLoadEnd, so the loading overlay is still up.
+      expect(getByTestId('loading-overlay')).toBeTruthy();
       act(() =>
         getByTestId('webview').props.onLoadStart({
           nativeEvent: { url: 'https://attacker.example/' },
@@ -415,6 +457,7 @@ describe('LinkConnect Component', () => {
 
       expect(mockStopLoading).toHaveBeenCalledTimes(1);
       expect(queryByTestId('webview')).toBeNull();
+      expect(queryByTestId('loading-overlay')).toBeNull();
       expect(mockOnExit).toHaveBeenCalledWith(blockedMessage);
       expect(warn).toHaveBeenCalledWith(
         'Link was closed: this page is not allowed',

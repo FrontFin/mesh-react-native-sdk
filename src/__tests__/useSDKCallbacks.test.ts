@@ -158,6 +158,24 @@ describe('useSDKCallbacks', () => {
     }
   );
 
+  test('drops a message from a Mesh page that is not JSON', () => {
+    const props = { ...mockProps, linkToken: TOKEN_BASE_ONLY, onEvent: jest.fn() };
+    const { result } = renderHook(() => useSDKCallbacks(props));
+
+    expect(() =>
+      act(() => {
+        result.current.handleMessage({
+          nativeEvent: { url: MESH_PAGE, data: 'ready' },
+        } as WebViewMessageEvent);
+      })
+    ).not.toThrow();
+
+    expect(props.onExit).not.toHaveBeenCalled();
+    expect(props.onEvent).not.toHaveBeenCalled();
+    expect(props.onIntegrationConnected).not.toHaveBeenCalled();
+    expect(props.onTransferFinished).not.toHaveBeenCalled();
+  });
+
   test('isOAuthInProgress becomes true on integrationOAuthStarted', () => {
     const { result } = renderHook(() => useSDKCallbacks(mockProps));
 

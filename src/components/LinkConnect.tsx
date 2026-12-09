@@ -51,6 +51,7 @@ const openExternally = (url: string): void => {
 const LoadingComponentWebview = ({ backgroundColor }: { backgroundColor: string }) => {
   return (
     <View
+      testID={'loading-overlay'}
       style={{
         position: 'absolute',
         zIndex: 10,
@@ -145,6 +146,8 @@ const LinkConnectPrimary = (props: LinkConnectTokenConfiguration) => {
   // The check runs in the page, so any other page, also one that loaded in
   // the meantime, gets nothing. A page script cannot fake window.location or
   // change `+` and `===` on strings.
+  // Android runs this script inside a function. Strict mode stops a page from
+  // reading that function's source (which holds the tokens) through `caller`.
   const injectedScript = useMemo(() => {
     const linkOrigin = meshPageOrigin(linkUrl);
     const tokensScript =
@@ -152,15 +155,17 @@ const LinkConnectPrimary = (props: LinkConnectTokenConfiguration) => {
         ? `if (window.location.protocol + '//' + window.location.hostname === ${JSON.stringify(linkOrigin)}) { window.accessTokens=${tokensJson}; }`
         : '';
     return `
+    'use strict';
     window.meshSdkPlatform=${JSON.stringify(sdkSpecs.platform)};
     window.meshSdkVersion=${JSON.stringify(sdkSpecs.version)};
     ${tokensScript}
-    true;
   `;
   }, [linkUrl, tokensJson]);
 
   // by default disableDomainWhiteList is false
   const { disableDomainWhiteList = false } = props;
+
+  const [initialLoading, setInitialLoading] = useState(true);
 
   // Android checks a POST navigation against the allowed list only after the
   // page starts, so this closes Link (removes the WebView) when the page is
@@ -179,6 +184,8 @@ const LinkConnectPrimary = (props: LinkConnectTokenConfiguration) => {
     webViewRef.current?.stopLoading();
     blockedLinkUrlRef.current = linkUrl;
     setBlockedLinkUrl(linkUrl);
+    // The WebView is removed, so no onLoadEnd will hide the loading overlay.
+    setInitialLoading(false);
     isOAuthInProgress.current = false;
     props.onExit?.(
       'Link was closed because it started to load a page that is not allowed'
@@ -188,8 +195,6 @@ const LinkConnectPrimary = (props: LinkConnectTokenConfiguration) => {
   const SDKWrapperComponent = props.renderViewContainer
     ? SDKViewContainer
     : SDKContainer;
-
-  const [initialLoading, setInitialLoading] = useState(true);
 
   if (darkTheme === undefined) {
     return null;
