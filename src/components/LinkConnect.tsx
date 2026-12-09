@@ -133,11 +133,6 @@ const LinkConnectPrimary = (props: LinkConnectTokenConfiguration) => {
     handleNavState(navState);
   };
 
-  const injectedScript = `
-    window.meshSdkPlatform=${JSON.stringify(sdkSpecs.platform)};
-    window.meshSdkVersion=${JSON.stringify(sdkSpecs.version)};
-  `;
-
   // Link reads window.accessTokens as a JSON string. toInjectableJson makes
   // that string a safe JS literal, so no token value can end it early.
   const tokensJson = useMemo(
@@ -146,25 +141,30 @@ const LinkConnectPrimary = (props: LinkConnectTokenConfiguration) => {
     [props.settings]
   );
 
-  // The access tokens go to Mesh pages only: when a Mesh page has loaded, at
-  // the same moment Android always ran injectedJavaScript. The scheme and host
-  // check in the page stops them if another page loaded in the meantime: a page
-  // script cannot fake window.location or change `+` and `===` on strings.
-  const injectTokens = (url: string) => {
-    const origin = meshPageOrigin(url);
-    if (tokensJson && origin) {
-      webViewRef.current?.injectJavaScript(
-        `if (window.location.protocol + '//' + window.location.hostname === ${JSON.stringify(origin)}) { window.accessTokens=${tokensJson}; } true;`
-      );
-    }
-  };
+  // The access tokens go only to the Link page (the host in the link token).
+  // The check runs in the page, so any other page, also one that loaded in
+  // the meantime, gets nothing. A page script cannot fake window.location or
+  // change `+` and `===` on strings.
+  const injectedScript = useMemo(() => {
+    const linkOrigin = meshPageOrigin(linkUrl);
+    const tokensScript =
+      tokensJson && linkOrigin
+        ? `if (window.location.protocol + '//' + window.location.hostname === ${JSON.stringify(linkOrigin)}) { window.accessTokens=${tokensJson}; }`
+        : '';
+    return `
+    window.meshSdkPlatform=${JSON.stringify(sdkSpecs.platform)};
+    window.meshSdkVersion=${JSON.stringify(sdkSpecs.version)};
+    ${tokensScript}
+    true;
+  `;
+  }, [linkUrl, tokensJson]);
 
   // by default disableDomainWhiteList is false
   const { disableDomainWhiteList = false } = props;
 
-  // Android checks a POST navigation against the allowed list only after it
-  // starts, so a page that is not allowed is stopped here. The WebView is
-  // removed and Link closes: a link token works once, so Link cannot reload.
+  // Android checks a POST navigation against the allowed list only after the
+  // page starts, so this closes Link (removes the WebView) when the page is
+  // not allowed. A link token works once, so Link cannot reload.
   const onLoadStart = ({ nativeEvent }: WebViewNavigationEvent) => {
     if (
       isBlocked() ||
@@ -225,9 +225,8 @@ const LinkConnectPrimary = (props: LinkConnectTokenConfiguration) => {
           cacheMode={'LOAD_DEFAULT'}
           onMessage={handleMessage}
           onLoadStart={onLoadStart}
-          onLoadEnd={({ nativeEvent }) => {
+          onLoadEnd={() => {
             setInitialLoading(false);
-            injectTokens(nativeEvent.url);
           }}
           startInLoadingState={true}
           javaScriptEnabled={true}

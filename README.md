@@ -156,7 +156,7 @@ The `LinkSettings` option allows to configure the Link behaviour:
   - `https://hcaptcha.com`
   - `https://robinhood.com`
   - `https://google.com`
-  - `https://front-web-platform-dev`
+  - `https://front-web-platform-dev.azurewebsites.net`
   - `https://front-b2b-api-test.azurewebsites.net`
   - `https://web.getfront.com`
   - `https://web.meshconnect.com`
@@ -168,9 +168,11 @@ The `LinkSettings` option allows to configure the Link behaviour:
 
   `disableDomainWhiteList` does not change which link tokens are accepted: a link token must always decode to an `https` URL on `meshconnect.com` or `meshpay.com` (or a subdomain), using only standard URL characters and no `@`. The same applies after the SDK adds `theme`, `language` and `displayFiatCurrency`. Any other link token calls `onExit` with `Invalid link token provided`.
 
-  With the whitelist on, the SDK also checks each main page after it starts to load (Android does not check a form POST before it loads). If the page is not on the list, the SDK stops the page and closes Link: it calls `onExit` with `Link was closed because it started to load a page that is not allowed`.
+  With the whitelist on, the SDK also checks each main page after it starts to load (Android does not check a form POST before it loads). If the page is not on the list, the SDK closes Link: it calls `onExit` with `Link was closed because it started to load a page that is not allowed`.
 
-  Whatever `disableDomainWhiteList` is set to, only pages on `meshconnect.com` or `meshpay.com` (https) get `accessTokens`, and only messages from those pages reach `onIntegrationConnected`, `onTransferFinished`, `onEvent` and `onExit`.
+  Whatever `disableDomainWhiteList` is set to, only the Link page (the host in the link token) gets `accessTokens`, and only messages from pages on `meshconnect.com` or `meshpay.com` (https) reach `onIntegrationConnected`, `onTransferFinished`, `onEvent` and `onExit`.
+
+  The message check needs `react-native-webview` 13.13.1 or newer. Older versions report the main page URL for messages from every frame.
 
 #### Withdrawal events
 

@@ -144,7 +144,8 @@ describe('useSDKCallbacks', () => {
     expect(props.onTransferFinished).not.toHaveBeenCalled();
   });
 
-  // iOS sends the frame URL, Android the frame origin.
+  // From react-native-webview 13.13.1, iOS sends the frame URL and Android
+  // the frame origin.
   test.each([MESH_PAGE, 'https://web.meshconnect.com'])(
     'handles the same bridge messages from %s',
     (url) => {

@@ -314,8 +314,7 @@ describe('LinkConnect Component', () => {
     );
   });
 
-  describe('access tokens go to Mesh pages only', () => {
-    const MESH_PAGE = 'https://web.meshconnect.com/broker-connect/catalog';
+  describe('access tokens go to the Link page only', () => {
     const hostile = [
       "x'; window.pwned = 1; //",
       "John's IRA",
@@ -332,72 +331,48 @@ describe('LinkConnect Component', () => {
       brokerName: 'Robinhood',
     }));
 
-    afterEach(() => mockInject.mockClear());
-
-    // Runs a script the SDK gives the WebView on a page at this location.
-    const runOnPage = (script: string, protocol: string, hostname: string) => {
-      const page: Record<string, unknown> = { location: { protocol, hostname } };
-      // eslint-disable-next-line no-new-func
-      new Function('window', script)(page);
-      return page;
-    };
-
-    // Renders Link and reports that this page finished loading.
-    const loadPage = async (url: string, settings?: object) => {
+    // Renders Link (the link token is on web.meshconnect.com) and runs the
+    // script the WebView gives every page, on a page at this location.
+    const runOnPage = async (protocol: string, hostname: string, settings?: object) => {
       const { getByTestId } = render(
         <LinkConnect linkToken={SAMPLE_LINK_TOKEN} settings={settings} />
       );
       await waitFor(() => getByTestId('webview'));
-      const webview = getByTestId('webview');
-      act(() => webview.props.onLoadEnd({ nativeEvent: { url } }));
-      return webview;
+      const page: Record<string, unknown> = { location: { protocol, hostname } };
+      // eslint-disable-next-line no-new-func
+      new Function('window', getByTestId('webview').props.injectedJavaScript)(page);
+      return page;
     };
 
-    it('never puts the tokens in the script every page gets', async () => {
-      const webview = await loadPage(MESH_PAGE, { accessTokens });
-      const page = runOnPage(webview.props.injectedJavaScript, 'https:', 'attacker.example');
+    it('gives the Link page exactly the given tokens', async () => {
+      const page = await runOnPage('https:', 'web.meshconnect.com', { accessTokens });
 
-      expect(page.accessTokens).toBeUndefined();
+      expect(JSON.parse(page.accessTokens as string)).toEqual(accessTokens);
+      expect(page.pwned).toBeUndefined();
       expect(page.meshSdkPlatform).toBe('reactNative');
       expect(page.meshSdkVersion).toEqual(expect.any(String));
     });
 
-    it('injects exactly the given tokens when a Mesh page loaded', async () => {
-      await loadPage(MESH_PAGE, { accessTokens });
-
-      expect(mockInject).toHaveBeenCalledTimes(1);
-      const page = runOnPage(mockInject.mock.calls[0][0], 'https:', 'web.meshconnect.com');
-      expect(JSON.parse(page.accessTokens as string)).toEqual(accessTokens);
-      expect(page.pwned).toBeUndefined();
-    });
-
     it.each([
-      // Another page loaded before the script ran.
       ['https:', 'attacker.example'],
       ['https:', 'web.meshconnect.com.attacker.example'],
+      // An OAuth page the WebView went to.
+      ['https:', 'www.okx.com'],
       // Same host over http: content an attacker on the network could serve.
       ['http:', 'web.meshconnect.com'],
-    ])('keeps the injected tokens off a page on %s//%s', async (protocol, hostname) => {
-      await loadPage(MESH_PAGE, { accessTokens });
+      // Another Mesh site, not the Link page.
+      ['https:', 'www.meshconnect.com'],
+    ])('gives no tokens to a page on %s//%s', async (protocol, hostname) => {
+      const page = await runOnPage(protocol, hostname, { accessTokens });
 
-      const page = runOnPage(mockInject.mock.calls[0][0], protocol, hostname);
       expect(page.accessTokens).toBeUndefined();
+      expect(page.meshSdkPlatform).toBe('reactNative');
     });
 
-    it.each([
-      'https://attacker.example/',
-      'https://www.okx.com/oauth',
-      'http://web.meshconnect.com/',
-    ])('injects nothing when %s loaded', async (url) => {
-      await loadPage(url, { accessTokens });
+    it('gives no tokens without settings', async () => {
+      const page = await runOnPage('https:', 'web.meshconnect.com');
 
-      expect(mockInject).not.toHaveBeenCalled();
-    });
-
-    it('injects nothing without settings', async () => {
-      await loadPage(MESH_PAGE);
-
-      expect(mockInject).not.toHaveBeenCalled();
+      expect(page.accessTokens).toBeUndefined();
     });
   });
 
@@ -463,7 +438,7 @@ describe('LinkConnect Component', () => {
       expect(mockOnExit).toHaveBeenCalledTimes(1);
     });
 
-    it('opens nothing outside the app for the blocked page', async () => {
+    it('the SDK handlers open nothing once Link is blocked', async () => {
       const { getByTestId } = render(
         <LinkConnect linkToken={SAMPLE_LINK_TOKEN} onExit={mockOnExit} />
       );
@@ -519,7 +494,7 @@ describe('LinkConnect Component', () => {
   it('clears loading state on onLoadEnd', async () => {
     const { getByTestId } = render(<LinkConnect linkToken={SAMPLE_LINK_TOKEN} />);
     await waitFor(() => {
-      getByTestId('webview').props.onLoadEnd({ nativeEvent: { url: 'https://web.meshconnect.com/' } });
+      getByTestId('webview').props.onLoadEnd();
     });
   });
 

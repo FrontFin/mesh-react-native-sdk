@@ -151,9 +151,9 @@ const useSDKCallbacks = (props: LinkConnectTokenConfiguration) => {
   // istanbul ignore next
   const handleMessage = (event: WebViewMessageEvent) => {
     // The bridge drives onExit, onIntegrationConnected and onTransferFinished,
-    // so only a Mesh page may use it. The URL is the sending frame's: its
-    // origin on Android (its main page URL on WebViews older than 86, which
-    // lack WEB_MESSAGE_LISTENER), its URL on iOS.
+    // so only a Mesh page may use it. From react-native-webview 13.13.1 the URL
+    // is the sending frame's: its URL on iOS, its origin on Android WebView 86
+    // and newer. Older versions send the main page URL for every frame.
     if (!isMeshPageUrl(event.nativeEvent.url)) {
       return;
     }
