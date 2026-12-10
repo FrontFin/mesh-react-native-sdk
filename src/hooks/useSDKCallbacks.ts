@@ -164,6 +164,10 @@ const useSDKCallbacks = (props: LinkConnectTokenConfiguration) => {
       // Not a bridge message.
       return;
     }
+    // JSON.parse also returns null, numbers and strings: not bridge messages.
+    if (typeof nativeEventData !== 'object' || nativeEventData === null) {
+      return;
+    }
     const { type, payload } = nativeEventData;
 
     const eventType = mappedLinkEvents[type] || type;
