@@ -6,6 +6,7 @@ import { WebViewNativeEvent } from 'react-native-webview/lib/WebViewTypes';
 import {
   decode64,
   isTrustedLinkUrl,
+  isMeshPageUrl,
   addURLParam,
   removeURLParam,
   isDarkLinkTheme,
@@ -149,7 +150,24 @@ const useSDKCallbacks = (props: LinkConnectTokenConfiguration) => {
 
   // istanbul ignore next
   const handleMessage = (event: WebViewMessageEvent) => {
-    const nativeEventData = JSON.parse(event.nativeEvent.data);
+    // The bridge drives onExit, onIntegrationConnected and onTransferFinished,
+    // so only a Mesh page may use it. From react-native-webview 13.13.1 the URL
+    // is the sending frame's: its URL on iOS, its origin on Android WebView 86
+    // and newer. Older versions send the main page URL for every frame.
+    if (!isMeshPageUrl(event.nativeEvent.url)) {
+      return;
+    }
+    let nativeEventData;
+    try {
+      nativeEventData = JSON.parse(event.nativeEvent.data);
+    } catch {
+      // Not a bridge message.
+      return;
+    }
+    // JSON.parse also returns null, numbers and strings: not bridge messages.
+    if (typeof nativeEventData !== 'object' || nativeEventData === null) {
+      return;
+    }
     const { type, payload } = nativeEventData;
 
     const eventType = mappedLinkEvents[type] || type;

@@ -156,7 +156,7 @@ The `LinkSettings` option allows to configure the Link behaviour:
   - `https://hcaptcha.com`
   - `https://robinhood.com`
   - `https://google.com`
-  - `https://front-web-platform-dev`
+  - `https://front-web-platform-dev.azurewebsites.net`
   - `https://front-b2b-api-test.azurewebsites.net`
   - `https://web.getfront.com`
   - `https://web.meshconnect.com`
@@ -167,6 +167,12 @@ The `LinkSettings` option allows to configure the Link behaviour:
   - `robinhood://`
 
   `disableDomainWhiteList` does not change which link tokens are accepted: a link token must always decode to an `https` URL on `meshconnect.com` or `meshpay.com` (or a subdomain), using only standard URL characters and no `@`. The same applies after the SDK adds `theme`, `language` and `displayFiatCurrency`. Any other link token calls `onExit` with `Invalid link token provided`.
+
+  With the whitelist on, the SDK also checks each main page after it starts to load (Android does not check a form POST before it loads). If the page is not on the list, the SDK closes Link: it calls `onExit` with `Link was closed because it started to load a page that is not allowed`. A link token works once, so create a new one to open Link again.
+
+  Whatever `disableDomainWhiteList` is set to, only the Link page (the host in the link token) gets `accessTokens`, and only messages from pages on `meshconnect.com` or `meshpay.com` (https) reach `onIntegrationConnected`, `onTransferFinished`, `onEvent` and `onExit`.
+
+  With `react-native-webview` older than 13.13.1, or on Android with a System WebView older than 86, the message check sees only the main page URL, so it cannot filter messages from frames inside a Mesh page.
 
 #### Withdrawal events
 

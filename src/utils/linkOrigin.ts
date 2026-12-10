@@ -1,4 +1,8 @@
-import { LOCAL_LINK_HOSTS, TRUSTED_LINK_DOMAINS } from '../constant';
+import {
+  LOCAL_LINK_HOSTS,
+  TRUSTED_LINK_DOMAINS,
+  WHITELISTED_ORIGINS,
+} from '../constant';
 
 // Only plain RFC 3986 URL characters, and no `@`. When a URL holds anything else
 // (a backslash, `|`, a space, a second `#`, any non-ASCII), React Native on iOS
@@ -19,36 +23,78 @@ const isTrustedDomain = (host: string): boolean =>
     (domain) => host === domain || host.endsWith(`.${domain}`)
   );
 
+/** Scheme and host (lower case, no port) of an http(s) URL, or null. */
+const parseHttpUrl = (
+  url: string | null | undefined
+): { scheme: string; host: string } | null => {
+  const match = typeof url === 'string' ? LINK_URL.exec(url) : null;
+  const authority = match && AUTHORITY.exec(match[2]);
+  if (!match || !authority) {
+    return null;
+  }
+  return { scheme: match[1].toLowerCase(), host: authority[1].toLowerCase() };
+};
+
+/**
+ * `scheme://host` (no port) of a page that may use the SDK: https on a Mesh
+ * Link domain (or a subdomain of one), or a loopback host in development builds
+ * only (on a phone, loopback is the device itself, where any other app could
+ * listen). Null for any other page.
+ */
+export const meshPageOrigin = (
+  url: string | null | undefined
+): string | null => {
+  const parsed = parseHttpUrl(url);
+  const isMesh =
+    parsed !== null &&
+    (LOCAL_LINK_HOSTS.includes(parsed.host)
+      ? __DEV__
+      : parsed.scheme === 'https' && isTrustedDomain(parsed.host));
+  return isMesh ? `${parsed.scheme}://${parsed.host}` : null;
+};
+
+/**
+ * True when the page a WebView reports is a Mesh Link page. Only such a page
+ * gets the access tokens and the callback bridge. Use it on URLs the WebView
+ * already loaded; a URL that is about to be loaded needs isTrustedLinkUrl.
+ */
+export const isMeshPageUrl = (url: string | null | undefined): boolean =>
+  meshPageOrigin(url) !== null;
+
+/**
+ * True when a main page the WebView started to load is allowed by
+ * WHITELISTED_ORIGINS, read as react-native-webview reads it: `*.domain`
+ * matches any subdomain over http or https, a full origin matches exactly.
+ * Android does not check a POST navigation before it loads, so this check runs
+ * after the page starts.
+ */
+export const isWhitelistedPageUrl = (
+  url: string | null | undefined
+): boolean => {
+  if (url === 'about:blank' || isMeshPageUrl(url)) {
+    return true;
+  }
+  const parsed = parseHttpUrl(url);
+  if (!parsed) {
+    return false;
+  }
+  const { scheme, host } = parsed;
+  return WHITELISTED_ORIGINS.some((origin) =>
+    origin.startsWith('*.')
+      ? host.endsWith(origin.slice(1))
+      : origin === `${scheme}://${host}`
+  );
+};
+
 /**
  * True when a URL decoded from a link token may be loaded in the Link WebView.
  * That WebView gets the injected access tokens and the callback bridge, so only
- * https on a Mesh Link domain (or a subdomain of one) is accepted. Loopback
- * hosts are accepted in development builds only: on a phone, loopback is the
- * device itself, where any other app could listen. This check runs even when
+ * a Mesh page URL (see meshPageOrigin) is accepted. This check runs even when
  * the integrator sets `disableDomainWhiteList`.
  */
-export const isTrustedLinkUrl = (url: string | null): boolean => {
-  if (
-    typeof url !== 'string' ||
-    !URL_CHARS.test(url) ||
-    BAD_ESCAPE.test(url) ||
-    url.indexOf('#') !== url.lastIndexOf('#')
-  ) {
-    return false;
-  }
-
-  const match = LINK_URL.exec(url);
-  const authority = match && AUTHORITY.exec(match[2]);
-  if (!match || !authority) {
-    return false;
-  }
-
-  const scheme = match[1].toLowerCase();
-  const host = authority[1].toLowerCase();
-
-  if (LOCAL_LINK_HOSTS.includes(host)) {
-    return __DEV__;
-  }
-
-  return scheme === 'https' && isTrustedDomain(host);
-};
+export const isTrustedLinkUrl = (url: string | null): boolean =>
+  typeof url === 'string' &&
+  URL_CHARS.test(url) &&
+  !BAD_ESCAPE.test(url) &&
+  url.indexOf('#') === url.lastIndexOf('#') &&
+  isMeshPageUrl(url);

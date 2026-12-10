@@ -44,14 +44,17 @@ exports[`LinkConnect Component renders correctly when linkToken is provided 1`] 
             "zIndex": 10,
           }
         }
+        testID="loading-overlay"
       />
       <View
         bounces={false}
         cacheMode="LOAD_DEFAULT"
         domStorageEnabled={true}
         injectedJavaScript="
+    'use strict';
     window.meshSdkPlatform="reactNative";
-    window.meshSdkVersion="2.6.1";
+    window.meshSdkVersion="2.6.2";
+    
   "
         javaScriptCanOpenWindowsAutomatically={true}
         javaScriptEnabled={true}
@@ -59,6 +62,7 @@ exports[`LinkConnect Component renders correctly when linkToken is provided 1`] 
         onError={[Function]}
         onHttpError={[Function]}
         onLoadEnd={[Function]}
+        onLoadStart={[Function]}
         onMessage={[Function]}
         onNavigationStateChange={[Function]}
         onOpenWindow={[Function]}
@@ -87,7 +91,7 @@ exports[`LinkConnect Component renders correctly when linkToken is provided 1`] 
             "https://hcaptcha.com",
             "https://robinhood.com",
             "https://google.com",
-            "https://front-web-platform-dev",
+            "https://front-web-platform-dev.azurewebsites.net",
             "https://front-b2b-api-test.azurewebsites.net",
             "https://web.getfront.com",
             "https://web.meshconnect.com",

@@ -114,7 +114,7 @@ export const WHITELISTED_ORIGINS = [
   'https://hcaptcha.com',
   'https://robinhood.com',
   'https://google.com',
-  'https://front-web-platform-dev',
+  'https://front-web-platform-dev.azurewebsites.net',
   'https://front-b2b-api-test.azurewebsites.net',
   'https://web.getfront.com',
   'https://web.meshconnect.com',
