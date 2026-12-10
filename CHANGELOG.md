@@ -8,7 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Security
 
 - Only the Link page (the host in the link token) gets `accessTokens`, and only Mesh pages can send messages to the app.
-- On `react-native-webview` older than 13.13.1, or on Android with a System WebView older than 86, the message check sees only the main page, so it does not filter frames inside a Mesh page.
+- On `react-native-webview` below 13.13.1 or Android WebView below 86, the message check does not filter frames inside a Mesh page.
 - The domain whitelist now matches the exact host, also for form POSTs on Android. If a page that is not allowed starts to load, Link closes with `onExit`.
 
 ### Fixed
