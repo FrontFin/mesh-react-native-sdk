@@ -192,10 +192,7 @@ const useSDKCallbacks = (props: LinkConnectTokenConfiguration) => {
         const payloadData: LinkPayload = {
           delayedAuth: payload as DelayedAuthPayload,
         };
-        props?.onEvent?.({
-          type: eventType,
-          payload: payloadData,
-        });
+        // Not forwarded to onEvent, as on Android.
         props?.onIntegrationConnected?.(payloadData);
         break;
       }

@@ -95,7 +95,6 @@ const LINK_EVENT_TYPE_KEYS = [
 // `pageLoaded` for every screen, with the page name.
 export const mappedLinkEvents: Record<string, string> = {
   brokerageAccountAccessToken: 'integrationConnected',
-  delayedAuthentication: 'integrationConnected',
   transferFinished: 'transferCompleted',
 };
 

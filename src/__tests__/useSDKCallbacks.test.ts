@@ -313,31 +313,47 @@ describe('useSDKCallbacks: withdrawalRequested', () => {
     expect(onTransferFinished).toHaveBeenCalledWith(payload);
   });
 
-  test.each([
-    ['brokerageAccountAccessToken', 'integrationConnected', 'accessToken'],
-    ['delayedAuthentication', 'integrationConnected', 'delayedAuth'],
-  ])(
-    'delivers integrationConnected once when Link sends %s and its funnel copy',
-    (legacyType, funnelType, payloadKey) => {
-      const { result } = renderHook(() => useSDKCallbacks(props));
-      const legacyPayload = { brokerName: 'Kraken' };
+  test('delivers integrationConnected once when Link sends brokerageAccountAccessToken and its funnel copy', () => {
+    const { result } = renderHook(() => useSDKCallbacks(props));
+    const legacyPayload = { brokerName: 'Kraken' };
 
-      send(result.current.handleMessage, {
-        type: legacyType,
-        payload: legacyPayload,
-      });
-      send(result.current.handleMessage, {
-        type: funnelType,
-        payload: { integrationType: 'kraken' },
-      });
+    send(result.current.handleMessage, {
+      type: 'brokerageAccountAccessToken',
+      payload: legacyPayload,
+    });
+    send(result.current.handleMessage, {
+      type: 'integrationConnected',
+      payload: { integrationType: 'kraken' },
+    });
 
-      expect(onEvent).toHaveBeenCalledTimes(1);
-      expect(onEvent).toHaveBeenCalledWith({
-        type: 'integrationConnected',
-        payload: { [payloadKey]: legacyPayload },
-      });
-    }
-  );
+    expect(onEvent).toHaveBeenCalledTimes(1);
+    expect(onEvent).toHaveBeenCalledWith({
+      type: 'integrationConnected',
+      payload: { accessToken: legacyPayload },
+    });
+  });
+
+  test('sends delayedAuthentication to onIntegrationConnected only, as Android does', () => {
+    const onIntegrationConnected = jest.fn();
+    const { result } = renderHook(() =>
+      useSDKCallbacks({ ...props, onIntegrationConnected })
+    );
+    const legacyPayload = { brokerName: 'Kraken' };
+
+    send(result.current.handleMessage, {
+      type: 'delayedAuthentication',
+      payload: legacyPayload,
+    });
+    send(result.current.handleMessage, {
+      type: 'integrationConnected',
+      payload: { integrationType: 'kraken' },
+    });
+
+    expect(onEvent).not.toHaveBeenCalled();
+    expect(onIntegrationConnected).toHaveBeenCalledWith({
+      delayedAuth: legacyPayload,
+    });
+  });
 
   test('delivers transferCompleted once when Link sends both copies', () => {
     const { result } = renderHook(() => useSDKCallbacks(props));
