@@ -313,6 +313,58 @@ describe('useSDKCallbacks: withdrawalRequested', () => {
     expect(onTransferFinished).toHaveBeenCalledWith(payload);
   });
 
+  test.each([
+    ['brokerageAccountAccessToken', 'integrationConnected', 'accessToken'],
+    ['delayedAuthentication', 'integrationConnected', 'delayedAuth'],
+  ])(
+    'delivers integrationConnected once when Link sends %s and its funnel copy',
+    (legacyType, funnelType, payloadKey) => {
+      const { result } = renderHook(() => useSDKCallbacks(props));
+      const legacyPayload = { brokerName: 'Kraken' };
+
+      send(result.current.handleMessage, {
+        type: legacyType,
+        payload: legacyPayload,
+      });
+      send(result.current.handleMessage, {
+        type: funnelType,
+        payload: { integrationType: 'kraken' },
+      });
+
+      expect(onEvent).toHaveBeenCalledTimes(1);
+      expect(onEvent).toHaveBeenCalledWith({
+        type: 'integrationConnected',
+        payload: { [payloadKey]: legacyPayload },
+      });
+    }
+  );
+
+  test('delivers transferCompleted once when Link sends both copies', () => {
+    const { result } = renderHook(() => useSDKCallbacks(props));
+    const payload = { status: 'success', txId: 'tx-1' };
+
+    send(result.current.handleMessage, { type: 'transferFinished', payload });
+    send(result.current.handleMessage, {
+      type: 'transferCompleted',
+      payload: { status: 'succeeded' },
+    });
+
+    expect(onEvent).toHaveBeenCalledTimes(1);
+    expect(onEvent).toHaveBeenCalledWith({ type: 'transferCompleted', payload });
+    expect(onTransferFinished).toHaveBeenCalledTimes(1);
+  });
+
+  test("forwards Link's pageLoaded and not the page-less loaded", () => {
+    const { result } = renderHook(() => useSDKCallbacks(props));
+    const message = { type: 'pageLoaded', payload: { page: 'catalog' } };
+
+    send(result.current.handleMessage, { type: 'loaded' });
+    send(result.current.handleMessage, message);
+
+    expect(onEvent).toHaveBeenCalledTimes(1);
+    expect(onEvent).toHaveBeenCalledWith(message);
+  });
+
   test('still drops an unknown event type', () => {
     const { result } = renderHook(() => useSDKCallbacks(props));
 

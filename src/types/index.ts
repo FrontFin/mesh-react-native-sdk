@@ -89,11 +89,14 @@ const LINK_EVENT_TYPE_KEYS = [
   'withdrawalRequested',
 ] as const;
 
+// Legacy messages forwarded to `onEvent` under a funnel event name. Link's own
+// `integrationConnected` and `transferCompleted` are dropped instead, so each
+// arrives once. `loaded` is no longer renamed to `pageLoaded`: Link sends its own
+// `pageLoaded` for every screen, with the page name.
 export const mappedLinkEvents: Record<string, string> = {
   brokerageAccountAccessToken: 'integrationConnected',
   delayedAuthentication: 'integrationConnected',
   transferFinished: 'transferCompleted',
-  loaded: 'pageLoaded',
 };
 
 export type LinkEventTypeKeys = (typeof LINK_EVENT_TYPE_KEYS)[number];

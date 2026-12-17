@@ -11,6 +11,7 @@ import {
   isDarkLinkTheme,
   isMfsLinkUrl,
   resolveLanguage,
+  isDuplicateLinkEventType,
 } from '../utils';
 import { sdkSpecs } from '../utils/sdkConfig';
 import {
@@ -211,7 +212,7 @@ const useSDKCallbacks = (props: LinkConnectTokenConfiguration) => {
       }
 
       case 'loaded': {
-        props?.onEvent?.({ type: eventType });
+        // Not forwarded: Link sends its own `pageLoaded` for each screen.
         break;
       }
 
@@ -219,7 +220,7 @@ const useSDKCallbacks = (props: LinkConnectTokenConfiguration) => {
         if (type === 'integrationOAuthStarted') {
           isOAuthInProgress.current = true;
         }
-        if (isLinkEventTypeKey(type)) {
+        if (isLinkEventTypeKey(type) && !isDuplicateLinkEventType(type)) {
           props?.onEvent?.(nativeEventData);
         }
         break;
