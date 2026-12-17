@@ -1,4 +1,9 @@
-import { isTrustedLinkUrl } from '../utils';
+import {
+  isMeshPageUrl,
+  isTrustedLinkUrl,
+  isWhitelistedPageUrl,
+  meshPageOrigin,
+} from '../utils';
 
 describe('isTrustedLinkUrl', () => {
   test.each([
@@ -79,5 +84,67 @@ describe('isTrustedLinkUrl', () => {
       globals.__DEV__ = false;
       expect(isTrustedLinkUrl(url)).toBe(false);
     });
+  });
+});
+
+describe('meshPageOrigin', () => {
+  test.each([
+    [
+      'https://web.meshconnect.com/broker-connect/catalog',
+      'https://web.meshconnect.com',
+    ],
+    ['https://LINK.MESHPAY.COM:443/x', 'https://link.meshpay.com'],
+    ['https://link.meshpay.com:8443/x', 'https://link.meshpay.com'],
+    // Android sends the frame origin, with no path, for bridge messages.
+    ['https://web.meshconnect.com', 'https://web.meshconnect.com'],
+    // A loaded page can hold characters a link token may not.
+    ['https://web.meshconnect.com/?q={a}|b', 'https://web.meshconnect.com'],
+  ])('gives the origin of %s', (url, origin) => {
+    expect(meshPageOrigin(url)).toBe(origin);
+  });
+
+  test.each([
+    'http://web.meshconnect.com/',
+    'https://attacker.example/',
+    'https://evilmeshconnect.com/',
+    'https://web.meshconnect.com.attacker.example/',
+    'https://web.meshconnect.com@attacker.example/',
+    'https://www.okx.com/oauth',
+    'about:blank',
+    '',
+    undefined,
+    null,
+  ])('rejects %s', (url) => {
+    expect(meshPageOrigin(url)).toBeNull();
+    expect(isMeshPageUrl(url)).toBe(false);
+  });
+});
+
+describe('isWhitelistedPageUrl', () => {
+  test.each([
+    'https://web.meshconnect.com/broker-connect/catalog',
+    'https://www.okx.com/account/oauth',
+    'https://accounts.google.com/o/oauth2/auth',
+    'https://api.robinhood.com/oauth2/authorize',
+    'https://robinhood.com/',
+    'https://m.stripe.network/inner.html',
+    'https://web.getfront.com/',
+    'about:blank',
+  ])('allows %s', (url) => {
+    expect(isWhitelistedPageUrl(url)).toBe(true);
+  });
+
+  test.each([
+    'https://attacker.example/',
+    'https://evilokx.com/',
+    'https://www.okx.com.attacker.example/',
+    'https://www.okx.com@attacker.example/',
+    'https://stripe.network/',
+    'http://m.stripe.network/',
+    'data:text/html,<p>x</p>',
+    'javascript:alert(1)',
+    undefined,
+  ])('rejects %s', (url) => {
+    expect(isWhitelistedPageUrl(url)).toBe(false);
   });
 });
