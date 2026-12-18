@@ -53,7 +53,7 @@ exports[`LinkConnect Component renders correctly when linkToken is provided 1`] 
         injectedJavaScript="
     'use strict';
     window.meshSdkPlatform="reactNative";
-    window.meshSdkVersion="2.6.2";
+    window.meshSdkVersion="2.6.3";
     
   "
         javaScriptCanOpenWindowsAutomatically={true}
