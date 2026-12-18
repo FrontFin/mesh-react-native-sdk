@@ -8,6 +8,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 ### Fixed
 
 - `onEvent` no longer gets `integrationConnected`, `transferCompleted` and `pageLoaded` twice.
+- Link tokens whose URL has JSON in the query (like `flow={"flow":"login",...}`) no longer fail with `Invalid link token provided`. This affected 2.6.1 and 2.6.2.
 
 ## 2.6.2
 

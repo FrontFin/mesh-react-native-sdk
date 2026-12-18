@@ -87,6 +87,17 @@ export const isWhitelistedPageUrl = (
 };
 
 /**
+ * Percent-encode the JSON characters `{`, `}` and `"` in a URL decoded from a
+ * link token. Link puts raw JSON in its query (`flow={"flow":"login",...}`),
+ * and isTrustedLinkUrl rejects those characters. They are not URL delimiters,
+ * so encoding them cannot change the scheme, host or path, and Link reads the
+ * same value back: a browser would encode them the same way. Anything else
+ * outside URL_CHARS is left as is, so isTrustedLinkUrl still rejects it.
+ */
+export const encodeLinkUrlJson = (url: string): string =>
+  url.replace(/[{}"]/g, (c) => encodeURIComponent(c));
+
+/**
  * True when a URL decoded from a link token may be loaded in the Link WebView.
  * That WebView gets the injected access tokens and the callback bridge, so only
  * a Mesh page URL (see meshPageOrigin) is accepted. This check runs even when

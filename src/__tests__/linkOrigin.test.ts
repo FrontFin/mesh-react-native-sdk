@@ -1,9 +1,39 @@
 import {
+  encodeLinkUrlJson,
   isMeshPageUrl,
   isTrustedLinkUrl,
   isWhitelistedPageUrl,
   meshPageOrigin,
 } from '../utils';
+
+describe('encodeLinkUrlJson', () => {
+  // The shape the legacy link token API returns today.
+  const FLOW_URL =
+    'https://link.meshpay.com/?token=abc&clientId=org-1&sessionId=s-1&flow={"flow"%3A"login"%2C"entry"%3A{"type"%3A"catalog"}}';
+
+  test('makes a Link URL with raw JSON in the query trusted', () => {
+    expect(isTrustedLinkUrl(FLOW_URL)).toBe(false);
+    const encoded = encodeLinkUrlJson(FLOW_URL);
+    expect(isTrustedLinkUrl(encoded)).toBe(true);
+    expect(new URL(encoded).searchParams.get('flow')).toBe(
+      '{"flow":"login","entry":{"type":"catalog"}}'
+    );
+  });
+
+  test('leaves a URL without JSON characters unchanged', () => {
+    const url = 'https://web.meshconnect.com/b2b-iframe/abc?x=1&y=%7B';
+    expect(encodeLinkUrlJson(url)).toBe(url);
+  });
+
+  test.each([
+    'https://web.meshconnect.com\\@attacker.example/?flow={"a":1}',
+    'https://web.meshconnect.com#@attacker.example/x|{"a":1}',
+    'https://{"a"}.meshconnect.com/',
+    'https://attacker.example/?flow={"host":"web.meshconnect.com"}',
+  ])('still rejects %s', (url) => {
+    expect(isTrustedLinkUrl(encodeLinkUrlJson(url))).toBe(false);
+  });
+});
 
 describe('isTrustedLinkUrl', () => {
   test.each([

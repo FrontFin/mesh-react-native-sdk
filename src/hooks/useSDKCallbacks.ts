@@ -5,6 +5,7 @@ import { WebViewNativeEvent } from 'react-native-webview/lib/WebViewTypes';
 
 import {
   decode64,
+  encodeLinkUrlJson,
   isTrustedLinkUrl,
   isMeshPageUrl,
   addURLParam,
@@ -52,7 +53,8 @@ const useSDKCallbacks = (props: LinkConnectTokenConfiguration) => {
           };
         }
         const settings = bootSettings.current.settings;
-        let decodedUrl = decode64(props.linkToken);
+        // Link tokens can carry raw JSON in the query; see encodeLinkUrlJson.
+        let decodedUrl = encodeLinkUrlJson(decode64(props.linkToken));
 
         // The decoded host decides who gets the access tokens and the
         // callback bridge, so it must be a Mesh Link host.
