@@ -15,7 +15,7 @@
   return [super application:application didFinishLaunchingWithOptions:launchOptions];
 }
 
-// Hands meshexample://link?token=... to JS Linking (see App.tsx).
+// Hands mesh-rn://link?token=... to JS Linking (see App.tsx).
 - (BOOL)application:(UIApplication *)application
             openURL:(NSURL *)url
             options:(NSDictionary<UIApplicationOpenURLOptionsKey, id> *)options

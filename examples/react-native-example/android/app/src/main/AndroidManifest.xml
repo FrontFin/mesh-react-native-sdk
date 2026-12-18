@@ -21,13 +21,13 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent-filter>
-        <!-- meshexample://link?token=<link token> opens Link with that token.
+        <!-- mesh-rn://link?token=<link token> opens Link with that token.
              Used by the mesh-token CLI to hand a fresh token to the app. -->
         <intent-filter>
             <action android:name="android.intent.action.VIEW" />
             <category android:name="android.intent.category.DEFAULT" />
             <category android:name="android.intent.category.BROWSABLE" />
-            <data android:scheme="meshexample" android:host="link" />
+            <data android:scheme="mesh-rn" android:host="link" />
         </intent-filter>
       </activity>
     </application>

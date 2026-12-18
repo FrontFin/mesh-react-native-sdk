@@ -168,10 +168,10 @@ const withoutAddresses = (config: MeshBackupConfig): MeshBackupConfig => ({
   })),
 });
 
-// meshexample://link?token=<url-encoded link token>, sent by the mesh-token CLI.
+// mesh-rn://link?token=<url-encoded link token>, sent by the mesh-token CLI.
 // Parsed by hand: React Native's URL has no working searchParams.
 const tokenFromDeepLink = (url: string | null): string | null => {
-  const match = url?.match(/^meshexample:\/\/link\/?\?(?:[^#]*&)?token=([^&#]+)/);
+  const match = url?.match(/^mesh-rn:\/\/link\/?\?(?:[^#]*&)?token=([^&#]+)/);
   if (!match) {
     return null;
   }
