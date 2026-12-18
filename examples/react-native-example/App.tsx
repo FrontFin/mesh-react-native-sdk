@@ -1,7 +1,8 @@
-import React, {useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {
   Alert,
   Dimensions,
+  Linking,
   SafeAreaView,
   ScrollView,
   StatusBar,
@@ -167,6 +168,20 @@ const withoutAddresses = (config: MeshBackupConfig): MeshBackupConfig => ({
   })),
 });
 
+// meshexample://link?token=<url-encoded link token>, sent by the mesh-token CLI.
+// Parsed by hand: React Native's URL has no working searchParams.
+const tokenFromDeepLink = (url: string | null): string | null => {
+  const match = url?.match(/^meshexample:\/\/link\/?\?(?:[^#]*&)?token=([^&#]+)/);
+  if (!match) {
+    return null;
+  }
+  try {
+    return decodeURIComponent(match[1]).trim() || null;
+  } catch {
+    return null;
+  }
+};
+
 export default function App() {
   const [data, setData] = useState<
     AccessTokenPayload | TransferFinishedSuccessPayload | null
@@ -192,6 +207,23 @@ export default function App() {
   // Demo toggle: when on, pass a production-sized config (~600 destinations) instead of
   // the 6 hand-picked ones, to test the widget with a production-sized config.
   const [largeSet, setLargeSet] = useState(false);
+  // A token from a deep link replaces whatever is open and starts Link with it,
+  // whether the link launched the app or arrived while it was running.
+  useEffect(() => {
+    const open = (url: string | null) => {
+      const token = tokenFromDeepLink(url);
+      if (!token) {
+        return;
+      }
+      setBackupView(false);
+      setLinkToken(token);
+      setView(true);
+    };
+    Linking.getInitialURL().then(open).catch(() => {});
+    const subscription = Linking.addEventListener('url', ({url}) => open(url));
+    return () => subscription.remove();
+  }, []);
+
   const connectButtonTitle = 'Connect account';
   const isDark = useColorScheme() === 'dark';
   const c = isDark ? PALETTE.dark : PALETTE.light;
