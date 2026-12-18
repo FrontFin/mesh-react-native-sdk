@@ -7,7 +7,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
-- Funnel events reach `onEvent` once, and link tokens with JSON in the URL load again (broken in 2.6.1–2.6.2).
+- Funnel events reach `onEvent` once, and link token encoding is fixed (broken in 2.6.1–2.6.2).
 
 ## 2.6.2
 
