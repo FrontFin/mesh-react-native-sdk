@@ -5,6 +5,7 @@ import { WebViewNativeEvent } from 'react-native-webview/lib/WebViewTypes';
 
 import {
   decode64,
+  encodeLinkUrlJson,
   isTrustedLinkUrl,
   isMeshPageUrl,
   addURLParam,
@@ -12,6 +13,7 @@ import {
   isDarkLinkTheme,
   isMfsLinkUrl,
   resolveLanguage,
+  isDuplicateLinkEventType,
 } from '../utils';
 import { sdkSpecs } from '../utils/sdkConfig';
 import {
@@ -51,7 +53,8 @@ const useSDKCallbacks = (props: LinkConnectTokenConfiguration) => {
           };
         }
         const settings = bootSettings.current.settings;
-        let decodedUrl = decode64(props.linkToken);
+        // Link tokens can carry raw JSON in the query; see encodeLinkUrlJson.
+        let decodedUrl = encodeLinkUrlJson(decode64(props.linkToken));
 
         // The decoded host decides who gets the access tokens and the
         // callback bridge, so it must be a Mesh Link host.
@@ -209,10 +212,7 @@ const useSDKCallbacks = (props: LinkConnectTokenConfiguration) => {
         const payloadData: LinkPayload = {
           delayedAuth: payload as DelayedAuthPayload,
         };
-        props?.onEvent?.({
-          type: eventType,
-          payload: payloadData,
-        });
+        // Not forwarded to onEvent, as on Android.
         props?.onIntegrationConnected?.(payloadData);
         break;
       }
@@ -229,7 +229,7 @@ const useSDKCallbacks = (props: LinkConnectTokenConfiguration) => {
       }
 
       case 'loaded': {
-        props?.onEvent?.({ type: eventType });
+        // Not forwarded: Link sends its own `pageLoaded` for each screen.
         break;
       }
 
@@ -237,7 +237,7 @@ const useSDKCallbacks = (props: LinkConnectTokenConfiguration) => {
         if (type === 'integrationOAuthStarted') {
           isOAuthInProgress.current = true;
         }
-        if (isLinkEventTypeKey(type)) {
+        if (isLinkEventTypeKey(type) && !isDuplicateLinkEventType(type)) {
           props?.onEvent?.(nativeEventData);
         }
         break;

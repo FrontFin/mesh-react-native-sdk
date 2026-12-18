@@ -161,7 +161,24 @@ describe('LinkConnectBackup', () => {
         type: 'meshBackupConfig',
         payload: CONFIG,
       });
-      expect(onEvent).toHaveBeenCalledWith({ type: 'pageLoaded' });
+      // `loaded` itself is not forwarded: the widget sends its own `pageLoaded`.
+      expect(onEvent).not.toHaveBeenCalledWith({ type: 'pageLoaded' });
+    });
+  });
+
+  it("forwards the widget's own pageLoaded once", async () => {
+    const onEvent = jest.fn();
+    const { getByTestId } = render(
+      <LinkConnectBackup backupConfig={CONFIG} onEvent={onEvent} />
+    );
+    const message = { type: 'pageLoaded', payload: { page: 'backup' } };
+    await waitFor(() => {
+      loaded(getByTestId('webview'));
+      getByTestId('webview').props.onMessage({
+        nativeEvent: { data: JSON.stringify(message) },
+      });
+      expect(onEvent).toHaveBeenCalledTimes(1);
+      expect(onEvent).toHaveBeenCalledWith(message);
     });
   });
 

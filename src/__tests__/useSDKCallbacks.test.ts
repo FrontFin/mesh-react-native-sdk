@@ -400,6 +400,74 @@ describe('useSDKCallbacks: withdrawalRequested', () => {
     expect(onTransferFinished).toHaveBeenCalledWith(payload);
   });
 
+  test('delivers integrationConnected once when Link sends brokerageAccountAccessToken and its funnel copy', () => {
+    const { result } = renderHook(() => useSDKCallbacks(props));
+    const legacyPayload = { brokerName: 'Kraken' };
+
+    send(result.current.handleMessage, {
+      type: 'brokerageAccountAccessToken',
+      payload: legacyPayload,
+    });
+    send(result.current.handleMessage, {
+      type: 'integrationConnected',
+      payload: { integrationType: 'kraken' },
+    });
+
+    expect(onEvent).toHaveBeenCalledTimes(1);
+    expect(onEvent).toHaveBeenCalledWith({
+      type: 'integrationConnected',
+      payload: { accessToken: legacyPayload },
+    });
+  });
+
+  test('sends delayedAuthentication to onIntegrationConnected only, as Android does', () => {
+    const onIntegrationConnected = jest.fn();
+    const { result } = renderHook(() =>
+      useSDKCallbacks({ ...props, onIntegrationConnected })
+    );
+    const legacyPayload = { brokerName: 'Kraken' };
+
+    send(result.current.handleMessage, {
+      type: 'delayedAuthentication',
+      payload: legacyPayload,
+    });
+    send(result.current.handleMessage, {
+      type: 'integrationConnected',
+      payload: { integrationType: 'kraken' },
+    });
+
+    expect(onEvent).not.toHaveBeenCalled();
+    expect(onIntegrationConnected).toHaveBeenCalledWith({
+      delayedAuth: legacyPayload,
+    });
+  });
+
+  test('delivers transferCompleted once when Link sends both copies', () => {
+    const { result } = renderHook(() => useSDKCallbacks(props));
+    const payload = { status: 'success', txId: 'tx-1' };
+
+    send(result.current.handleMessage, { type: 'transferFinished', payload });
+    send(result.current.handleMessage, {
+      type: 'transferCompleted',
+      payload: { status: 'succeeded' },
+    });
+
+    expect(onEvent).toHaveBeenCalledTimes(1);
+    expect(onEvent).toHaveBeenCalledWith({ type: 'transferCompleted', payload });
+    expect(onTransferFinished).toHaveBeenCalledTimes(1);
+  });
+
+  test("forwards Link's pageLoaded and not the page-less loaded", () => {
+    const { result } = renderHook(() => useSDKCallbacks(props));
+    const message = { type: 'pageLoaded', payload: { page: 'catalog' } };
+
+    send(result.current.handleMessage, { type: 'loaded' });
+    send(result.current.handleMessage, message);
+
+    expect(onEvent).toHaveBeenCalledTimes(1);
+    expect(onEvent).toHaveBeenCalledWith(message);
+  });
+
   test('still drops an unknown event type', () => {
     const { result } = renderHook(() => useSDKCallbacks(props));
 

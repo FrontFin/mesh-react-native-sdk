@@ -2,7 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { Alert, Appearance } from 'react-native';
 import { WebViewMessageEvent } from 'react-native-webview';
 
-import { buildBackupWidgetUrl, resolveLanguage } from '../utils';
+import {
+  buildBackupWidgetUrl,
+  isDuplicateLinkEventType,
+  resolveLanguage,
+} from '../utils';
 import { sdkSpecs } from '../utils/sdkConfig';
 import {
   BACKUP_JIT_REQUEST_MESSAGE_TYPE,
@@ -145,9 +149,9 @@ const useBackupCallbacks = (
       }
 
       case 'loaded': {
-        // Push the deposit config into the widget, then surface the event.
+        // Push the deposit config into the widget. Not forwarded: the widget
+        // sends its own `pageLoaded`.
         onWidgetLoaded();
-        props?.onEvent?.({ type: eventType });
         break;
       }
 
@@ -181,13 +185,13 @@ const useBackupCallbacks = (
         const payloadData: LinkPayload = {
           delayedAuth: payload as DelayedAuthPayload,
         };
-        props?.onEvent?.({ type: eventType, payload: payloadData });
+        // Not forwarded to onEvent, as on Android.
         props?.onIntegrationConnected?.(payloadData);
         break;
       }
 
       default: {
-        if (isLinkEventTypeKey(type)) {
+        if (isLinkEventTypeKey(type) && !isDuplicateLinkEventType(type)) {
           props?.onEvent?.(nativeEventData);
         }
         break;

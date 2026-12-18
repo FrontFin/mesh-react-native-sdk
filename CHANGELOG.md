@@ -3,6 +3,12 @@
 All notable changes to the Mesh Connect React Native SDK are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## 2.6.3
+
+### Fixed
+
+- Funnel events reach `onEvent` once, and link token encoding is fixed.
+
 ## 2.6.2
 
 ### Security
