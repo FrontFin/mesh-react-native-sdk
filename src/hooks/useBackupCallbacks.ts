@@ -2,11 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Alert, Appearance } from 'react-native';
 import { WebViewMessageEvent } from 'react-native-webview';
 
-import {
-  buildBackupWidgetUrl,
-  isDuplicateLinkEventType,
-  resolveLanguage,
-} from '../utils';
+import { buildBackupWidgetUrl, resolveLanguage } from '../utils';
 import { sdkSpecs } from '../utils/sdkConfig';
 import {
   BACKUP_JIT_REQUEST_MESSAGE_TYPE,
@@ -14,13 +10,13 @@ import {
 } from '../constant';
 import {
   AccessTokenPayload,
-  DelayedAuthPayload,
   LinkConnectBackupConfiguration,
   LinkPayload,
   LinkTheme,
   TransferFinishedPayload,
   isLinkEventTypeKey,
   mappedLinkEvents,
+  isDuplicateLinkEventType,
 } from '../';
 
 /**
@@ -149,9 +145,10 @@ const useBackupCallbacks = (
       }
 
       case 'loaded': {
-        // Push the deposit config into the widget. Not forwarded: the widget
-        // sends its own `pageLoaded`.
+        // Push the deposit config into the widget, then surface the boot
+        // `pageLoaded`, without a payload.
         onWidgetLoaded();
+        props?.onEvent?.({ type: eventType });
         break;
       }
 
@@ -177,15 +174,6 @@ const useBackupCallbacks = (
           accessToken: payload as AccessTokenPayload,
         };
         props?.onEvent?.({ type: eventType, payload: payloadData });
-        props?.onIntegrationConnected?.(payloadData);
-        break;
-      }
-
-      case 'delayedAuthentication': {
-        const payloadData: LinkPayload = {
-          delayedAuth: payload as DelayedAuthPayload,
-        };
-        // Not forwarded to onEvent, as on Android.
         props?.onIntegrationConnected?.(payloadData);
         break;
       }

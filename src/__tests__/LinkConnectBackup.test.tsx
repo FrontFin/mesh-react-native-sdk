@@ -161,12 +161,12 @@ describe('LinkConnectBackup', () => {
         type: 'meshBackupConfig',
         payload: CONFIG,
       });
-      // `loaded` itself is not forwarded: the widget sends its own `pageLoaded`.
-      expect(onEvent).not.toHaveBeenCalledWith({ type: 'pageLoaded' });
+      // `loaded` surfaces as a boot `pageLoaded` without a payload.
+      expect(onEvent).toHaveBeenCalledWith({ type: 'pageLoaded' });
     });
   });
 
-  it("forwards the widget's own pageLoaded once", async () => {
+  it("forwards the boot pageLoaded and the widget's own pageLoaded", async () => {
     const onEvent = jest.fn();
     const { getByTestId } = render(
       <LinkConnectBackup backupConfig={CONFIG} onEvent={onEvent} />
@@ -177,8 +177,9 @@ describe('LinkConnectBackup', () => {
       getByTestId('webview').props.onMessage({
         nativeEvent: { data: JSON.stringify(message) },
       });
-      expect(onEvent).toHaveBeenCalledTimes(1);
-      expect(onEvent).toHaveBeenCalledWith(message);
+      expect(onEvent).toHaveBeenCalledTimes(2);
+      expect(onEvent).toHaveBeenNthCalledWith(1, { type: 'pageLoaded' });
+      expect(onEvent).toHaveBeenNthCalledWith(2, message);
     });
   });
 
@@ -494,10 +495,7 @@ describe('LinkConnectBackup', () => {
     expect(getByTestId('backup-close-button')).toBeTruthy();
   });
 
-  it.each([
-    ['brokerageAccountAccessToken', 'accessToken'],
-    ['delayedAuthentication', 'delayedAuth'],
-  ])('routes %s to onIntegrationConnected (host contract parity)', async (type, key) => {
+  it('routes brokerageAccountAccessToken to onIntegrationConnected (host contract parity)', async () => {
     const onIntegrationConnected = jest.fn();
     const payload = { brokerType: 'test', brokerName: 'Test' };
     const { getByTestId } = render(
@@ -508,9 +506,11 @@ describe('LinkConnectBackup', () => {
     );
     await waitFor(() => {
       getByTestId('webview').props.onMessage({
-        nativeEvent: { data: JSON.stringify({ type, payload }) },
+        nativeEvent: {
+          data: JSON.stringify({ type: 'brokerageAccountAccessToken', payload }),
+        },
       });
-      expect(onIntegrationConnected).toHaveBeenCalledWith({ [key]: payload });
+      expect(onIntegrationConnected).toHaveBeenCalledWith({ accessToken: payload });
     });
   });
 

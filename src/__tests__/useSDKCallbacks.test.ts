@@ -258,35 +258,6 @@ describe('useSDKCallbacks', () => {
     expect(result.current.isOAuthInProgress.current).toBe(false);
   });
 
-  test('isOAuthInProgress resets to false on delayedAuthentication', () => {
-    const { result } = renderHook(() => useSDKCallbacks(mockProps));
-
-    act(() => {
-      result.current.handleMessage({
-        nativeEvent: { url: MESH_PAGE, data: JSON.stringify({ type: 'integrationOAuthStarted' }) },
-      } as WebViewMessageEvent);
-    });
-
-    act(() => {
-      result.current.handleMessage({
-        nativeEvent: {
-        url: MESH_PAGE,
-          data: JSON.stringify({
-            type: 'delayedAuthentication',
-            payload: {
-              brokerType: 'test',
-              refreshToken: 'token123',
-              brokerName: 'Test',
-              brokerBrandInfo: {},
-            },
-          }),
-        },
-      } as WebViewMessageEvent);
-    });
-
-    expect(result.current.isOAuthInProgress.current).toBe(false);
-  });
-
   test('isOAuthInProgress resets to false when linkToken changes', () => {
     const { result, rerender } = renderHook(
       (props) => useSDKCallbacks(props),
@@ -420,7 +391,7 @@ describe('useSDKCallbacks: withdrawalRequested', () => {
     });
   });
 
-  test('sends delayedAuthentication to onIntegrationConnected only, as Android does', () => {
+  test('ignores the retired delayedAuthentication message', () => {
     const onIntegrationConnected = jest.fn();
     const { result } = renderHook(() =>
       useSDKCallbacks({ ...props, onIntegrationConnected })
@@ -431,15 +402,9 @@ describe('useSDKCallbacks: withdrawalRequested', () => {
       type: 'delayedAuthentication',
       payload: legacyPayload,
     });
-    send(result.current.handleMessage, {
-      type: 'integrationConnected',
-      payload: { integrationType: 'kraken' },
-    });
 
     expect(onEvent).not.toHaveBeenCalled();
-    expect(onIntegrationConnected).toHaveBeenCalledWith({
-      delayedAuth: legacyPayload,
-    });
+    expect(onIntegrationConnected).not.toHaveBeenCalled();
   });
 
   test('delivers transferCompleted once when Link sends both copies', () => {
@@ -457,15 +422,16 @@ describe('useSDKCallbacks: withdrawalRequested', () => {
     expect(onTransferFinished).toHaveBeenCalledTimes(1);
   });
 
-  test("forwards Link's pageLoaded and not the page-less loaded", () => {
+  test("forwards loaded as a payload-less pageLoaded, and Link's own pageLoaded", () => {
     const { result } = renderHook(() => useSDKCallbacks(props));
     const message = { type: 'pageLoaded', payload: { page: 'catalog' } };
 
     send(result.current.handleMessage, { type: 'loaded' });
     send(result.current.handleMessage, message);
 
-    expect(onEvent).toHaveBeenCalledTimes(1);
-    expect(onEvent).toHaveBeenCalledWith(message);
+    expect(onEvent).toHaveBeenCalledTimes(2);
+    expect(onEvent).toHaveBeenNthCalledWith(1, { type: 'pageLoaded' });
+    expect(onEvent).toHaveBeenNthCalledWith(2, message);
   });
 
   test('still drops an unknown event type', () => {

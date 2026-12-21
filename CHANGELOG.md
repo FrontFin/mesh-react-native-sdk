@@ -7,7 +7,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
-- Funnel events reach `onEvent` once, and link token encoding is fixed.
+- `integrationConnected` and `transferCompleted` reach `onEvent` once. Link's own `pageLoaded` (with the page name) now reaches `onEvent` too, after the boot `pageLoaded` without a payload.
+- The `delayedAuthentication` message is no longer handled; Link stopped sending it. `LinkPayload.delayedAuth` and `DelayedAuthPayload` are deprecated.
+- Link tokens with JSON in the query load again.
 
 ## 2.6.2
 

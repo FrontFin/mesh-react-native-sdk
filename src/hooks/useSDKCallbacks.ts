@@ -13,17 +13,16 @@ import {
   isDarkLinkTheme,
   isMfsLinkUrl,
   resolveLanguage,
-  isDuplicateLinkEventType,
 } from '../utils';
 import { sdkSpecs } from '../utils/sdkConfig';
 import {
   AccessTokenPayload,
-  DelayedAuthPayload,
   LinkConnectTokenConfiguration,
   LinkPayload,
   TransferFinishedPayload,
   isLinkEventTypeKey,
   mappedLinkEvents,
+  isDuplicateLinkEventType,
 } from '../';
 
 const useSDKCallbacks = (props: LinkConnectTokenConfiguration) => {
@@ -207,16 +206,6 @@ const useSDKCallbacks = (props: LinkConnectTokenConfiguration) => {
         break;
       }
 
-      case 'delayedAuthentication': {
-        isOAuthInProgress.current = false;
-        const payloadData: LinkPayload = {
-          delayedAuth: payload as DelayedAuthPayload,
-        };
-        // Not forwarded to onEvent, as on Android.
-        props?.onIntegrationConnected?.(payloadData);
-        break;
-      }
-
       case 'transferFinished': {
         const payloadData = payload as TransferFinishedPayload;
 
@@ -229,7 +218,8 @@ const useSDKCallbacks = (props: LinkConnectTokenConfiguration) => {
       }
 
       case 'loaded': {
-        // Not forwarded: Link sends its own `pageLoaded` for each screen.
+        // Boot `pageLoaded`, without a payload.
+        props?.onEvent?.({ type: eventType });
         break;
       }
 

@@ -91,12 +91,27 @@ const LINK_EVENT_TYPE_KEYS = [
 
 // Legacy messages forwarded to `onEvent` under a funnel event name. Link's own
 // `integrationConnected` and `transferCompleted` are dropped instead, so each
-// arrives once. `loaded` is no longer renamed to `pageLoaded`: Link sends its own
-// `pageLoaded` for every screen, with the page name.
+// arrives once. `loaded` stays a boot `pageLoaded` with no payload, which hosts
+// may use as a ready signal; Link's own `pageLoaded` (with the page name) is
+// forwarded as well.
 export const mappedLinkEvents: Record<string, string> = {
   brokerageAccountAccessToken: 'integrationConnected',
   transferFinished: 'transferCompleted',
+  loaded: 'pageLoaded',
 };
+
+// Link's own funnel events that the SDK drops, matching the Android SDK's
+// `FilterLinkMessage` (PRG-3125). Hosts already get the legacy messages above
+// under these names, and may read fields only the legacy payloads carry
+// (`accessToken`, `txId`, ...). Forwarding Link's copy as well would deliver
+// each event twice.
+const DUPLICATE_LINK_EVENT_TYPES: readonly string[] = [
+  'integrationConnected',
+  'transferCompleted',
+];
+
+export const isDuplicateLinkEventType = (type: string): boolean =>
+  DUPLICATE_LINK_EVENT_TYPES.includes(type);
 
 export type LinkEventTypeKeys = (typeof LINK_EVENT_TYPE_KEYS)[number];
 
@@ -283,6 +298,7 @@ export interface BrandInfo {
 
 export interface LinkPayload {
   accessToken?: AccessTokenPayload;
+  /** @deprecated Link no longer sends delayed authentication; never set. */
   delayedAuth?: DelayedAuthPayload;
 }
 
@@ -295,6 +311,7 @@ export interface AccessTokenPayload {
   brokerName: string;
 }
 
+/** @deprecated Link no longer sends delayed authentication. */
 export interface DelayedAuthPayload {
   refreshTokenExpiresInSeconds?: number;
   brokerType: string;
