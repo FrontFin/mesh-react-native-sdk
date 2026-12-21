@@ -245,6 +245,23 @@ describe('LinkConnect Component', () => {
     expect(mockOnExit).toHaveBeenCalledWith('Invalid link token provided');
   });
 
+  it('loads a link token whose URL has raw JSON in the query', async () => {
+    mockWebViewMount.mockClear();
+    const url =
+      'https://link.meshpay.com/?token=abc&clientId=org-1&flow={"flow"%3A"login"%2C"entry"%3A{"type"%3A"catalog"}}';
+    render(
+      <LinkConnect
+        linkToken={Buffer.from(url).toString('base64')}
+        onExit={mockOnExit}
+      />
+    );
+    await waitFor(() => expect(mockWebViewMount).toHaveBeenCalledTimes(1));
+    expect(mockOnExit).not.toHaveBeenCalled();
+    expect(mockWebViewMount.mock.calls[0][0]).toContain(
+      'flow=%7B%22flow%22%3A%22login%22%2C%22entry%22%3A%7B%22type%22%3A%22catalog%22%7D%7D'
+    );
+  });
+
   it.each([
     'http://web.meshconnect.com/',
     'https://accounts.google.com/',

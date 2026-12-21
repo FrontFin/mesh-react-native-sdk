@@ -5,6 +5,7 @@ import { WebViewNativeEvent } from 'react-native-webview/lib/WebViewTypes';
 
 import {
   decode64,
+  encodeLinkUrlJson,
   isTrustedLinkUrl,
   isMeshPageUrl,
   addURLParam,
@@ -16,12 +17,12 @@ import {
 import { sdkSpecs } from '../utils/sdkConfig';
 import {
   AccessTokenPayload,
-  DelayedAuthPayload,
   LinkConnectTokenConfiguration,
   LinkPayload,
   TransferFinishedPayload,
   isLinkEventTypeKey,
   mappedLinkEvents,
+  isDuplicateLinkEventType,
 } from '../';
 
 const useSDKCallbacks = (props: LinkConnectTokenConfiguration) => {
@@ -51,7 +52,8 @@ const useSDKCallbacks = (props: LinkConnectTokenConfiguration) => {
           };
         }
         const settings = bootSettings.current.settings;
-        let decodedUrl = decode64(props.linkToken);
+        // Link tokens can carry raw JSON in the query; see encodeLinkUrlJson.
+        let decodedUrl = encodeLinkUrlJson(decode64(props.linkToken));
 
         // The decoded host decides who gets the access tokens and the
         // callback bridge, so it must be a Mesh Link host.
@@ -204,19 +206,6 @@ const useSDKCallbacks = (props: LinkConnectTokenConfiguration) => {
         break;
       }
 
-      case 'delayedAuthentication': {
-        isOAuthInProgress.current = false;
-        const payloadData: LinkPayload = {
-          delayedAuth: payload as DelayedAuthPayload,
-        };
-        props?.onEvent?.({
-          type: eventType,
-          payload: payloadData,
-        });
-        props?.onIntegrationConnected?.(payloadData);
-        break;
-      }
-
       case 'transferFinished': {
         const payloadData = payload as TransferFinishedPayload;
 
@@ -229,6 +218,7 @@ const useSDKCallbacks = (props: LinkConnectTokenConfiguration) => {
       }
 
       case 'loaded': {
+        // Boot `pageLoaded`, without a payload.
         props?.onEvent?.({ type: eventType });
         break;
       }
@@ -237,7 +227,7 @@ const useSDKCallbacks = (props: LinkConnectTokenConfiguration) => {
         if (type === 'integrationOAuthStarted') {
           isOAuthInProgress.current = true;
         }
-        if (isLinkEventTypeKey(type)) {
+        if (isLinkEventTypeKey(type) && !isDuplicateLinkEventType(type)) {
           props?.onEvent?.(nativeEventData);
         }
         break;

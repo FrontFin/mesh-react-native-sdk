@@ -258,35 +258,6 @@ describe('useSDKCallbacks', () => {
     expect(result.current.isOAuthInProgress.current).toBe(false);
   });
 
-  test('isOAuthInProgress resets to false on delayedAuthentication', () => {
-    const { result } = renderHook(() => useSDKCallbacks(mockProps));
-
-    act(() => {
-      result.current.handleMessage({
-        nativeEvent: { url: MESH_PAGE, data: JSON.stringify({ type: 'integrationOAuthStarted' }) },
-      } as WebViewMessageEvent);
-    });
-
-    act(() => {
-      result.current.handleMessage({
-        nativeEvent: {
-        url: MESH_PAGE,
-          data: JSON.stringify({
-            type: 'delayedAuthentication',
-            payload: {
-              brokerType: 'test',
-              refreshToken: 'token123',
-              brokerName: 'Test',
-              brokerBrandInfo: {},
-            },
-          }),
-        },
-      } as WebViewMessageEvent);
-    });
-
-    expect(result.current.isOAuthInProgress.current).toBe(false);
-  });
-
   test('isOAuthInProgress resets to false when linkToken changes', () => {
     const { result, rerender } = renderHook(
       (props) => useSDKCallbacks(props),
@@ -398,6 +369,69 @@ describe('useSDKCallbacks: withdrawalRequested', () => {
       payload,
     });
     expect(onTransferFinished).toHaveBeenCalledWith(payload);
+  });
+
+  test('delivers integrationConnected once when Link sends brokerageAccountAccessToken and its funnel copy', () => {
+    const { result } = renderHook(() => useSDKCallbacks(props));
+    const legacyPayload = { brokerName: 'Kraken' };
+
+    send(result.current.handleMessage, {
+      type: 'brokerageAccountAccessToken',
+      payload: legacyPayload,
+    });
+    send(result.current.handleMessage, {
+      type: 'integrationConnected',
+      payload: { integrationType: 'kraken' },
+    });
+
+    expect(onEvent).toHaveBeenCalledTimes(1);
+    expect(onEvent).toHaveBeenCalledWith({
+      type: 'integrationConnected',
+      payload: { accessToken: legacyPayload },
+    });
+  });
+
+  test('ignores the retired delayedAuthentication message', () => {
+    const onIntegrationConnected = jest.fn();
+    const { result } = renderHook(() =>
+      useSDKCallbacks({ ...props, onIntegrationConnected })
+    );
+    const legacyPayload = { brokerName: 'Kraken' };
+
+    send(result.current.handleMessage, {
+      type: 'delayedAuthentication',
+      payload: legacyPayload,
+    });
+
+    expect(onEvent).not.toHaveBeenCalled();
+    expect(onIntegrationConnected).not.toHaveBeenCalled();
+  });
+
+  test('delivers transferCompleted once when Link sends both copies', () => {
+    const { result } = renderHook(() => useSDKCallbacks(props));
+    const payload = { status: 'success', txId: 'tx-1' };
+
+    send(result.current.handleMessage, { type: 'transferFinished', payload });
+    send(result.current.handleMessage, {
+      type: 'transferCompleted',
+      payload: { status: 'succeeded' },
+    });
+
+    expect(onEvent).toHaveBeenCalledTimes(1);
+    expect(onEvent).toHaveBeenCalledWith({ type: 'transferCompleted', payload });
+    expect(onTransferFinished).toHaveBeenCalledTimes(1);
+  });
+
+  test("forwards loaded as a payload-less pageLoaded, and Link's own pageLoaded", () => {
+    const { result } = renderHook(() => useSDKCallbacks(props));
+    const message = { type: 'pageLoaded', payload: { page: 'catalog' } };
+
+    send(result.current.handleMessage, { type: 'loaded' });
+    send(result.current.handleMessage, message);
+
+    expect(onEvent).toHaveBeenCalledTimes(2);
+    expect(onEvent).toHaveBeenNthCalledWith(1, { type: 'pageLoaded' });
+    expect(onEvent).toHaveBeenNthCalledWith(2, message);
   });
 
   test('still drops an unknown event type', () => {

@@ -10,13 +10,13 @@ import {
 } from '../constant';
 import {
   AccessTokenPayload,
-  DelayedAuthPayload,
   LinkConnectBackupConfiguration,
   LinkPayload,
   LinkTheme,
   TransferFinishedPayload,
   isLinkEventTypeKey,
   mappedLinkEvents,
+  isDuplicateLinkEventType,
 } from '../';
 
 /**
@@ -145,7 +145,8 @@ const useBackupCallbacks = (
       }
 
       case 'loaded': {
-        // Push the deposit config into the widget, then surface the event.
+        // Push the deposit config into the widget, then surface the boot
+        // `pageLoaded`, without a payload.
         onWidgetLoaded();
         props?.onEvent?.({ type: eventType });
         break;
@@ -177,17 +178,8 @@ const useBackupCallbacks = (
         break;
       }
 
-      case 'delayedAuthentication': {
-        const payloadData: LinkPayload = {
-          delayedAuth: payload as DelayedAuthPayload,
-        };
-        props?.onEvent?.({ type: eventType, payload: payloadData });
-        props?.onIntegrationConnected?.(payloadData);
-        break;
-      }
-
       default: {
-        if (isLinkEventTypeKey(type)) {
+        if (isLinkEventTypeKey(type) && !isDuplicateLinkEventType(type)) {
           props?.onEvent?.(nativeEventData);
         }
         break;
