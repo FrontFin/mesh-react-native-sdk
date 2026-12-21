@@ -7,8 +7,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Fixed
 
-- `integrationConnected` and `transferCompleted` reach `onEvent` once. Link's own `pageLoaded` (with the page name) now reaches `onEvent` too, after the boot `pageLoaded` without a payload.
-- The `delayedAuthentication` message is no longer handled; Link stopped sending it. `LinkPayload.delayedAuth` and `DelayedAuthPayload` are deprecated.
+- `integrationConnected` and `transferCompleted` reach `onEvent` once; Link's per-screen `pageLoaded` is now forwarded too.
+- `delayedAuthentication` is no longer handled (`DelayedAuthPayload` is deprecated).
 - Link tokens with JSON in the query load again.
 
 ## 2.6.2
