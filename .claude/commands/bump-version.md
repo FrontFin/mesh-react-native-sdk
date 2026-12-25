@@ -1,13 +1,15 @@
 ---
 name: bump-version
 description: >
-  Bumps the mesh-react-native-sdk version using semantic versioning, then updates CHANGELOG.md.
-  Use this skill whenever the user asks to bump the version, release a new version, update
-  the version number, prepare a release, or update the changelog. Also trigger when the user
-  says things like "we're ready to release" or "what version should this be?".
+  Bumps the mesh-react-native-sdk version using semantic versioning, then writes short,
+  human-readable release notes in CHANGELOG.md. Use this skill whenever the user asks to
+  bump the version, release a new version, update the version number, prepare a release,
+  or update the changelog. Also trigger when the user says things like "we're ready to
+  release" or "what version should this be?".
 
   Steps: diff HEAD against the latest git tag → classify changes as MAJOR/MINOR/PATCH →
-  increment the `version` field in package.json → prepend a new entry to CHANGELOG.md.
+  increment the `version` field in package.json → write the release notes in
+  CHANGELOG.md.
 ---
 
 ## bump-version skill
@@ -100,50 +102,79 @@ nothing else.
 
 ---
 
-### Step 4 — Update CHANGELOG.md
+### Step 4 — Write the release notes in CHANGELOG.md
 
-All changelog entries must follow the [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) format.
+Follow [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) for the sections
+and the writing, with one house rule: the heading is the bare version, `## X.Y.Z`. This
+section **is** the release notes: `release.yml` copies it into the GitHub release, so
+write it for an app developer deciding whether and how to upgrade, not as a commit log.
 
-Read `CHANGELOG.md` if it exists (it may not).
+PRs may add their notes under a `## Unreleased` section at the top of the file, so first
+check for one:
 
-Prepend a new section at the very top (above any existing content):
+```bash
+grep -n '^## ' CHANGELOG.md | head -3
+```
+
+- **`## Unreleased` exists** — rename that heading to `## X.Y.Z`. Keep its entries, add a
+  bullet for each consumer-visible change in the commit log that is not there yet, and
+  rewrite or drop any bullet that breaks the writing rules below. Do **not** prepend a
+  second section: the release notes are the lines between `## X.Y.Z` and the next `## `
+  heading, so notes left under a separate `## Unreleased` would be missing from the
+  release.
+- **No `## Unreleased`** — prepend a new `## X.Y.Z` section at the very top, under the
+  file intro.
+
+Either way the result is one section for the release, directly under the file intro:
 
 ```markdown
 ## X.Y.Z
 
 ### Added
-- ...
-
-### Changed
-- ...
+- `onEvent` gets `pageLoaded` each time Link shows a screen.
 
 ### Fixed
-- ...
-
-### Removed
-- ...
+- Link no longer opens dark on a light device when no theme is set.
 ```
 
-Rules for the summary:
-- Do **not** include a date — use only the version number: `## X.Y.Z`.
-- **Always** include at least one `### Added` / `### Changed` / `### Fixed` / `### Removed` sub-heading — never write bare bullets directly under a version heading. Omit section headings that have no items, but every version block must have at least one.
-- Keep each bullet to one line — describe **what changed and why it matters** to a consumer of
-  the SDK, not internal implementation details. Example:
-  - ✅ `Added \`theme\` field to \`LinkSettings\` for light/dark/system UI theming`
-  - ❌ `Modified SDKContainer to pass theme query param to WebView`
-- Changes in `examples/`, tests, `CLAUDE.md`, and `README.md` go under **Changed** only if they
-  affect the developer experience; skip purely internal ones.
-- If CHANGELOG.md did not exist, create it with a short header before the first entry:
+Format rules:
+- The heading is exactly `## X.Y.Z`: no brackets, no date. `release.yml` looks for that
+  line, and the release notes are taken from it.
+- No `## Unreleased` section is left behind; the next PR adds a fresh one.
+- Group changes under these sub-headings, in this order, omitting empty ones:
+  `### Added` (new features), `### Changed` (changes to existing behaviour),
+  `### Deprecated` (soon-to-be removed), `### Removed`, `### Fixed`, `### Security`.
+  At least one is required.
+- Newest version first. Never edit the notes of a version that has a tag.
 
-```markdown
-# Changelog
+Writing rules (required, so the notes stay short and human-readable):
+- **Short.** One sentence per bullet, about 100 characters at most. A release usually
+  fits in 1–5 bullets; merge related commits into one bullet.
+- **For the reader.** Say what the developer can now do, what behaves differently, or
+  what they must change. Not how it was implemented.
+- **Plain words.** Name public API in backticks (`LinkSettings`, `onEvent`). No internal
+  classes or files, commit hashes or author names.
+- **No tickets.** Never mention a ticket in the notes: no ticket IDs (`PRG-123`), ticket
+  links, or PR or issue numbers (`#20`), even when the commit or PR title has one.
+- **Breaking changes say what to do:** "`foo` is removed; use `bar`."
+- **Leave out** refactors, tests, CI, build and dependency updates, the example app,
+  `README.md` and `CLAUDE.md` changes, unless a developer using the SDK would notice.
+  If nothing is consumer-visible, write one bullet, e.g. under `### Fixed`:
+  "Internal fixes; no API or behaviour changes."
 
-All notable changes to the Mesh Connect React Native SDK are documented here.
-Format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
-This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+| ❌ Not this | ✅ This |
+|---|---|
+| Modified SDKContainer to pass theme query param to WebView (PRG-1234, #50) | `LinkSettings` takes a `theme` for light, dark or system UI. |
+| Bump a dependency to a new patch version | *(left out)* |
+| Fixed bug | Link no longer opens dark on a light device when no theme is set. |
 
-## X.Y.Z
-...
+Before reporting, reread the section as an app developer and rewrite any bullet that
+breaks these rules. Then check it for ticket references and remove every one this
+prints (a name that only looks like one, such as `UTF-8`, can stay):
+
+```bash
+awk -v v="X.Y.Z" '$0 == "## " v {f=1; next} f && /^## /{exit} f' CHANGELOG.md \
+  | grep -nE '\b[A-Z][A-Z0-9]+-[0-9]+\b|#[0-9]+|linear\.app|atlassian\.net'
 ```
 
 ---
@@ -159,8 +190,16 @@ Reason: added `theme` field to `LinkSettings`, new `LinkTheme` type export.
 
 Files updated:
   • package.json   (version field)
-  • CHANGELOG.md   (new entry prepended)
+  • CHANGELOG.md   (## Unreleased renamed to ## 2.4.0)
+
+Release notes:
+
+### Added
+- `onEvent` gets `pageLoaded` each time Link shows a screen.
 ```
+
+Always print the new changelog section as above, so the user can review the notes
+before committing.
 
 Then ask the user:
 
